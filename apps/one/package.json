@@ -1,0 +1,46 @@
+{
+  "name": "@stickfoo/metro-one",
+  "version": "0.0.1",
+  "description": "The first Stickfoo Metro metronome application.",
+  "keywords": [
+    "metronome",
+    "music",
+    "solidjs"
+  ],
+  "author": "Noodlestan Collective",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/noodlestan/stickfoo-metro.git",
+    "directory": "apps/one"
+  },
+  "private": true,
+  "artDependencies": [
+    {
+      "type": "planning",
+      "repository": "noodlestan/stickfoo-project",
+      "url": "https://github.com/noodlestan/stickfoo-project.git",
+      "directory": "metro/apps/one",
+      "roles": [
+        "primary"
+      ]
+    }
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "solid-js": "1.9.17"
+  },
+  "devDependencies": {
+    "vite-plugin-solid": "2.11.14",
+    "vite-plugin-solid-svg": "0.8.1"
+  }
+}

@@ -1,0 +1,30 @@
+# Module
+
+## Project: Stickfoo Metro
+
+**Purpose:** Build and deliver the Stickfoo Metro metronome applications.
+
+**Description:** Stickfoo Metro application packages and source code, beginning with the first metronome application.
+
+**Owner:** Project: Stickfoo Project
+
+**Repository:** Repository: Stickfoo Metro
+
+**Code:** https://github.com/noodlestan/stickfoo-metro
+
+**Resources:**
+
+- Package: Metro One
+
+**Keywords:**
+
+- metronome
+- music
+- solidjs
+- typescript
+
+**Private:** `true`
+
+**Management:** Planning is maintained in Repository: Stickfoo Project at `metro/apps/one/`.
+
+**License:** License: Noodlestan 2026 MIT

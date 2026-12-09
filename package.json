@@ -1,0 +1,65 @@
+{
+  "name": "noodlestan/stickfoo-metro",
+  "version": "0.0.1",
+  "description": "Monorepo containing the Stickfoo Metro application packages and source code.",
+  "keywords": [
+    "metronome",
+    "music",
+    "solidjs",
+    "typescript"
+  ],
+  "author": "Noodlestan Collective",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/noodlestan/stickfoo-metro.git"
+  },
+  "private": true,
+  "artDependencies": [
+    {
+      "type": "planning",
+      "repository": "noodlestan/stickfoo-project",
+      "url": "https://github.com/noodlestan/stickfoo-project.git",
+      "directory": "metro/apps/one",
+      "roles": [
+        "primary"
+      ]
+    }
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "npm@10.2.3",
+  "workspaces": [
+    "apps/*",
+    "libs/*"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "prettier": "@noodlestan/prettier-config",
+  "scripts": {
+    "turbo": "turbo",
+    "dev": "turbo run dev --ui tui",
+    "clean": "turbo run build:clean",
+    "lint": "prettier . -c",
+    "lint:fix": "prettier . -c --write",
+    "ci:root": "npm run lint",
+    "ci": "npm run ci:root && turbo run ci"
+  },
+  "devDependencies": {
+    "@noodlestan/conventions-typescript": "0.1.0",
+    "@noodlestan/conventions-unit-tests": "0.1.0",
+    "@noodlestan/eslint-config": "0.0.9",
+    "@noodlestan/prettier-config": "0.1.1",
+    "@noodlestan/tsconfig": "0.2.1",
+    "@types/node": "24.13.0",
+    "@vitest/coverage-v8": "5.0.5",
+    "eslint": "8.57.1",
+    "lefthook": "2.2.2",
+    "prettier": "3.9.10",
+    "turbo": "2.11.10",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

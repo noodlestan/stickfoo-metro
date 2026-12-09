@@ -1,0 +1,40 @@
+# Module
+
+## Repository: Stickfoo Metro
+
+**Purpose:** Host and manage the Stickfoo Metro application packages and source code.
+
+**Description:** Monorepo for the Stickfoo Metro application packages, beginning with the first metronome application.
+
+**Owner:** Project: Stickfoo Metro
+
+**Author:** Noodlestan Collective
+
+**Remote:** `git@github.com:noodlestan/stickfoo-metro.git`
+
+**Canonical:** `noodlestan/stickfoo-metro`
+
+**Consumers:** TBD
+
+**Private:** `true`
+
+**Workspaces:** `apps/*`, `libs/*`
+
+**Language:** TypeScript
+
+**Engines:**
+
+- Node: `>= 22`
+
+**PackageManager:** `npm@10.2.3`
+
+**PackageFile:** package.json
+
+**Dependency Set:**
+
+- Dependency Set: Root Tools
+- Dependency Set: Root TS
+- Dependency Set: Root Lint
+- Dependency Set: Root Vite
+
+**License:** License: Noodlestan 2026 MIT
