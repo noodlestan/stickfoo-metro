@@ -1,6 +1,6 @@
 # Stickfoo Metro
 
-> Build and deliver the Stickfoo Metro metronome applications.
+> Practice musical timing with a configurable metronome.
 
 Monorepo containing the Stickfoo Metro application packages and source code.
 
