@@ -15,17 +15,6 @@
     "url": "https://github.com/noodlestan/stickfoo-metro.git"
   },
   "private": true,
-  "artDependencies": [
-    {
-      "type": "planning",
-      "repository": "noodlestan/stickfoo-project",
-      "url": "https://github.com/noodlestan/stickfoo-project.git",
-      "directory": "metro/apps/one",
-      "roles": [
-        "primary"
-      ]
-    }
-  ],
   "engines": {
     "node": ">=22"
   },
