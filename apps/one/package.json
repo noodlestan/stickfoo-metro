@@ -41,10 +41,16 @@
     "ci": "npm run lint && npm run type-check && npm run test:unit -- --run && npm run build"
   },
   "dependencies": {
+    "@no-comply/solid-contexts": "*",
+    "@no-comply/solid-dev-tools": "*",
+    "@no-comply/standard-ui": "*",
+    "@solidjs/router": "0.16.1",
     "solid-js": "1.9.17"
   },
   "devDependencies": {
     "@noodlestan/conventions-application": "0.2.0",
+    "jsdom": "30.0.1",
+    "sass-embedded": "1.109.0",
     "vite-plugin-solid": "2.11.14",
     "vite-plugin-solid-svg": "0.8.1"
   }

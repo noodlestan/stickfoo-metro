@@ -3,6 +3,23 @@ import solid from 'vite-plugin-solid';
 
 export default defineConfig({
 	plugins: [solid()],
+	optimizeDeps: {
+		exclude: [
+			'@no-comply/solid-accessibility',
+			'@no-comply/solid-composables',
+			'@no-comply/solid-contexts',
+			'@no-comply/solid-dev-tools',
+			'@no-comply/solid-primitives',
+			'@no-comply/standard-ui',
+		],
+	},
+	css: {
+		preprocessorOptions: {
+			scss: {
+				additionalData: `@use "@no-comply/standard-ui/scss/globals.scss" as *;`,
+			},
+		},
+	},
 	test: {
 		environment: 'node',
 	},

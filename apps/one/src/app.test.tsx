@@ -1,29 +1,24 @@
-import { fileURLToPath } from 'node:url';
+// @vitest-environment jsdom
+import { render } from 'solid-js/web';
 import { expect, it } from 'vitest';
-import { createServer } from 'vite';
-import solid from 'vite-plugin-solid';
 
-const appRoot = fileURLToPath(new URL('..', import.meta.url));
+import App from './app';
+import { installMatchMediaStub } from './test/helpers/browser/installMatchMediaStub';
 
-it('WHEN the root component is rendered it exposes exactly one Metro One heading', async () => {
-	const server = await createServer({
-		appType: 'custom',
-		configFile: false,
-		plugins: [solid({ ssr: true, solid: { generate: 'ssr' } })],
-		root: appRoot,
-		server: { middlewareMode: true },
-	});
+it('WHEN the root component is rendered it exposes exactly one Metro One heading and Button', () => {
+	const restoreMatchMedia = installMatchMediaStub();
+	const dispose = render(() => <App />, document.body);
 
 	try {
-		const { default: App } = await server.ssrLoadModule('/src/app.tsx');
-		const { renderToString } = (await server.ssrLoadModule(
-			'solid-js/web',
-		)) as typeof import('solid-js/web');
-		const markup = renderToString(() => App());
-		const headings = markup.match(/<h1(?:\s[^>]*)?>[\s\S]*?<\/h1>/g) ?? [];
+		const headings = document.body.querySelectorAll('h1');
+		const buttons = document.body.querySelectorAll('button');
+		const buttonNames = Array.from(buttons, button => button.textContent?.trim() ?? '');
 
-		expect(headings).toEqual(['<h1>Metro One</h1>']);
+		expect(Array.from(headings, heading => heading.textContent)).toEqual(['Metro One']);
+		expect(buttons).toHaveLength(1);
+		expect(buttonNames).toEqual(['Start metronome']);
 	} finally {
-		await server.close();
+		dispose();
+		restoreMatchMedia();
 	}
 });
