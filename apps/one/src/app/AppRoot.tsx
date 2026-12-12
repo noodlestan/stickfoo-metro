@@ -1,17 +1,11 @@
-import { Button } from '@no-comply/standard-ui';
-import { type Component } from 'solid-js';
+import { type ParentComponent } from 'solid-js';
 
 import { AppServicesProvider, UIRootProvider } from '../providers';
 
-export const AppRoot: Component = () => {
+export const AppRoot: ParentComponent = props => {
 	return (
 		<AppServicesProvider>
-			<UIRootProvider defaultCtxId={{ ctxId: 'metro-one' }}>
-				<main>
-					<h1>Metro One</h1>
-					<Button>Start metronome</Button>
-				</main>
-			</UIRootProvider>
+			<UIRootProvider defaultCtxId={{ ctxId: 'metro-one' }}>{props.children}</UIRootProvider>
 		</AppServicesProvider>
 	);
 };
