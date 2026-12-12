@@ -33,12 +33,20 @@ Records are co-located with the resources they describe in `_records/` directori
 
 This repository follows strict conventions.
 
-Read the convention indexes listed below and follow them when planning and executing work.
+Read the installed convention indexes listed below and follow them when planning and executing work.
 
 The following conventions apply to all packages in this repository:
 
+- `./node_modules/@noodlestan/conventions-project-repository/art/index.md` — Project Repository conventions.
+- `./node_modules/@noodlestan/conventions-repository/art/index.md` — Repository conventions.
+- `./node_modules/@noodlestan/conventions-npm-manifest/art/index.md` — NPM Manifest conventions.
+- `./node_modules/@noodlestan/conventions-package/art/index.md` — Package conventions.
+- `./node_modules/@noodlestan/conventions-knowledge/art/index.md` — Knowledge conventions.
 - `./node_modules/@noodlestan/conventions-typescript/art/index.md` — TypeScript conventions.
-- `./node_modules/@noodlestan/conventions-unit-tests/art/index.md` — Unit Test conventions.
+- `./node_modules/@noodlestan/conventions-typescript-testing/art/index.md` — TypeScript Testing conventions.
+- `./node_modules/@noodlestan/conventions-solidjs/art/index.md` — SolidJS conventions.
+- `./node_modules/@noodlestan/conventions-jsx/art/index.md` — JSX conventions.
+- `./node_modules/@noodlestan/conventions-scss/art/index.md` — SCSS conventions.
 
 ## Workflows
 

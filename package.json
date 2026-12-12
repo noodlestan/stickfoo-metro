@@ -49,8 +49,16 @@
     "ci": "npm run ci:root && turbo run ci"
   },
   "devDependencies": {
-    "@noodlestan/conventions-typescript": "0.1.0",
-    "@noodlestan/conventions-unit-tests": "0.1.0",
+    "@noodlestan/conventions-knowledge": "0.2.0",
+    "@noodlestan/conventions-npm-manifest": "0.2.0",
+    "@noodlestan/conventions-package": "0.2.0",
+    "@noodlestan/conventions-project-repository": "0.2.0",
+    "@noodlestan/conventions-repository": "0.2.0",
+    "@noodlestan/conventions-jsx": "0.2.0",
+    "@noodlestan/conventions-scss": "0.2.0",
+    "@noodlestan/conventions-solidjs": "0.2.0",
+    "@noodlestan/conventions-typescript": "0.2.0",
+    "@noodlestan/conventions-typescript-testing": "0.2.0",
     "@noodlestan/eslint-config": "0.0.9",
     "@noodlestan/prettier-config": "0.1.1",
     "@noodlestan/tsconfig": "0.2.1",
