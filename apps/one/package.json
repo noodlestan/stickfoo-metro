@@ -45,7 +45,8 @@
     "@no-comply/solid-dev-tools": "*",
     "@no-comply/standard-ui": "*",
     "@solidjs/router": "0.16.1",
-    "solid-js": "1.9.17"
+    "solid-js": "1.9.17",
+    "tone": "^14.9.17"
   },
   "devDependencies": {
     "@noodlestan/conventions-application": "0.2.0",

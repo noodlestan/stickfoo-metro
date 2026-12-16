@@ -52,7 +52,7 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		expect(visualizationScreens).toHaveLength(1);
 		expect(visualizationScreens[0]?.querySelector('[data-visualization-content]')).not.toBeNull();
 		expect(Array.from(headings, heading => heading.textContent)).toEqual(['Metro One']);
-		expect(buttonNames).toEqual(['Start metronome', 'About', 'Settings']);
+		expect(buttonNames).toEqual(['Start metronome', 'Play test tone', 'About', 'Settings']);
 		expect(settingsTriggers).toHaveLength(1);
 		expect(aboutTriggers).toHaveLength(1);
 		expect(settingsTriggers[0]?.getAttribute('aria-haspopup')).toBe('dialog');
