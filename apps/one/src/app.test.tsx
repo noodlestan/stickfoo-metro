@@ -6,6 +6,31 @@ import App from './app';
 import { installDialogMethodsStub } from './test/helpers/browser/installDialogMethodsStub';
 import { installMatchMediaStub } from './test/helpers/browser/installMatchMediaStub';
 
+it('WHEN App mounts at the default route it renders the heading, proof Button, and Visualization', () => {
+	const restoreMatchMedia = installMatchMediaStub();
+	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
+	const dispose = render(() => <App />, document.body);
+
+	try {
+		const headings = document.body.querySelectorAll('h1');
+		const proofButtons = Array.from(document.body.querySelectorAll('button')).filter(
+			button => button.textContent?.trim() === 'Start metronome',
+		);
+		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
+
+		expect(window.location.pathname).toBe('/');
+		expect(headings).toHaveLength(1);
+		expect(headings[0]?.textContent).toBe('Metro One');
+		expect(proofButtons).toHaveLength(1);
+		expect(visualizationScreens).toHaveLength(1);
+	} finally {
+		dispose();
+		restoreDialogMethods();
+		restoreMatchMedia();
+	}
+});
+
 it('WHEN Settings is opened and closed it preserves the Visualization screen', async () => {
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
