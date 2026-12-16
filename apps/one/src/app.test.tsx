@@ -9,6 +9,7 @@ import { installMatchMediaStub } from './test/helpers/browser/installMatchMediaS
 it('WHEN Settings is opened and closed it preserves the Visualization screen', async () => {
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
 	const dispose = render(() => <App />, document.body);
 
 	try {
@@ -19,12 +20,16 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		const settingsTriggers = Array.from(buttons).filter(
 			button => button.textContent?.trim() === 'Settings',
 		);
+		const aboutTriggers = Array.from(buttons).filter(
+			button => button.textContent?.trim() === 'About',
+		);
 
 		expect(visualizationScreens).toHaveLength(1);
 		expect(visualizationScreens[0]?.querySelector('[data-visualization-content]')).not.toBeNull();
 		expect(Array.from(headings, heading => heading.textContent)).toEqual(['Metro One']);
-		expect(buttonNames).toEqual(['Start metronome', 'Settings']);
+		expect(buttonNames).toEqual(['Start metronome', 'About', 'Settings']);
 		expect(settingsTriggers).toHaveLength(1);
+		expect(aboutTriggers).toHaveLength(1);
 		expect(settingsTriggers[0]?.getAttribute('aria-haspopup')).toBe('dialog');
 		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
 		expect(document.body.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
@@ -53,6 +58,50 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
 		expect(document.activeElement).toBe(settingsTriggers[0]);
 		expect(document.body.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
+	} finally {
+		dispose();
+		restoreDialogMethods();
+		restoreMatchMedia();
+	}
+});
+
+it('WHEN About is selected it renders at /about and returns to Visualization at /', async () => {
+	const restoreMatchMedia = installMatchMediaStub();
+	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
+	const dispose = render(() => <App />, document.body);
+
+	try {
+		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
+		const aboutButtons = Array.from(document.body.querySelectorAll('button')).filter(
+			button => button.textContent?.trim() === 'About',
+		);
+
+		expect(window.location.pathname).toBe('/');
+		expect(visualizationScreens).toHaveLength(1);
+		expect(aboutButtons).toHaveLength(1);
+		aboutButtons[0]?.click();
+		await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+
+		const aboutScreens = document.body.querySelectorAll('main[aria-label="About"]');
+		const aboutHeadings = Array.from(document.body.querySelectorAll('h1')).filter(
+			heading => heading.textContent?.trim() === 'About Metro One',
+		);
+		const returnButtons = Array.from(document.body.querySelectorAll('button')).filter(
+			button => button.textContent?.trim() === 'Back to Visualization',
+		);
+
+		expect(window.location.pathname).toBe('/about');
+		expect(aboutScreens).toHaveLength(1);
+		expect(aboutHeadings).toHaveLength(1);
+		expect(aboutScreens[0]?.textContent).toContain('Metro One is a metronome application.');
+		expect(returnButtons).toHaveLength(1);
+		returnButtons[0]?.click();
+		await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+
+		expect(window.location.pathname).toBe('/');
+		expect(document.body.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
+		expect(document.body.querySelectorAll('h1')[0]?.textContent).toBe('Metro One');
 	} finally {
 		dispose();
 		restoreDialogMethods();
