@@ -1,5 +1,5 @@
 import { useNavigate } from '@solidjs/router';
-import { Button } from '@no-comply/standard-ui';
+import { Button, Display, Surface } from '@no-comply/standard-ui';
 import { type Component } from 'solid-js';
 
 export const AboutScreen: Component = () => {
@@ -10,10 +10,10 @@ export const AboutScreen: Component = () => {
 	}
 
 	return (
-		<main aria-label="About">
-			<h1>About Metro One</h1>
+		<Surface tag="main" aria-label="About" variant="stage" stretch="height">
+			<Display level={1}>About Metro One</Display>
 			<p>Metro One is a metronome application.</p>
 			<Button onPress={handleReturnToVisualizationPress}>Back to Visualization</Button>
-		</main>
+		</Surface>
 	);
 };
