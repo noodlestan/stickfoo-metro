@@ -125,8 +125,13 @@ it('WHEN scheduled beats arrive it selects samples, forwards audio time, and upd
 	measureStartSampler.options.onload();
 
 	scheduledBeat.callback(1.25);
+	expect(metronomeService.currentBeat()).toBe(1);
+
 	scheduledBeat.callback(1.5);
+	expect(metronomeService.currentBeat()).toBe(2);
+
 	scheduledBeat.callback(1.75);
+	expect(metronomeService.currentBeat()).toBe(1);
 
 	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
 		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
