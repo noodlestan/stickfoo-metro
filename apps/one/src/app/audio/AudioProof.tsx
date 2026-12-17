@@ -1,11 +1,13 @@
 import { Button } from '@no-comply/standard-ui';
 import { type Component } from 'solid-js';
 
+import { toneService } from './services/Tone';
+
 export const AudioProof: Component = () => {
 	async function handlePlayTestTone(): Promise<void> {
-		const Tone = await import('tone');
+		await toneService.start();
 
-		await Tone.context.resume();
+		const Tone = await import('tone');
 
 		const oscillator = new Tone.Oscillator(440, 'sine');
 		oscillator.toDestination();
