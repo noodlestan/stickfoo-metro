@@ -1,0 +1,165 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+
+import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
+import {
+	scheduledBeats,
+	transportClearMock,
+	transportScheduleRepeatMock,
+	transportStartMock,
+	transportStopMock,
+} from '../../../../test/helpers/transport';
+import { contextResumeMock } from '../../../../test/helpers/tone/toneMock';
+import { createSamplerService, MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT } from '../Sampler';
+import { createSignatureService } from '../Signature';
+import { createToneService } from '../Tone';
+import { createTransportService } from '../Transport';
+import { createMetronomeService } from './index';
+
+vi.mock('tone', async () => {
+	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
+		import('../../../../test/helpers/sampler'),
+		import('../../../../test/helpers/transport'),
+		import('../../../../test/helpers/tone/toneMock'),
+	]);
+
+	return {
+		...toneMocks,
+		...samplerMocks.createToneSamplerMock(),
+		...transportMocks.createToneTransportMock(),
+	};
+});
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	toneSamplerMockInstances.length = 0;
+	scheduledBeats.length = 0;
+});
+
+it('WHEN the service is created it is stopped at beat one', () => {
+	const metronomeService = createMetronomeService({
+		toneService: createToneService(),
+		signatureService: createSignatureService(),
+		samplerService: createSamplerService(),
+		transportService: createTransportService(),
+	});
+
+	expect(metronomeService.isPlaying()).toBe(false);
+	expect(metronomeService.currentBeat()).toBe(1);
+	expect(contextResumeMock).not.toHaveBeenCalled();
+	expect(transportStartMock).not.toHaveBeenCalled();
+});
+
+it('WHEN playback starts it unlocks Tone and starts the established transport', async () => {
+	const metronomeService = createMetronomeService({
+		toneService: createToneService(),
+		signatureService: createSignatureService(),
+		samplerService: createSamplerService(),
+		transportService: createTransportService(),
+	});
+
+	await metronomeService.start();
+
+	expect(contextResumeMock).toHaveBeenCalledOnce();
+	expect(scheduledBeats).toHaveLength(1);
+	expect(transportStartMock).toHaveBeenCalledOnce();
+	expect(metronomeService.isPlaying()).toBe(true);
+});
+
+it('WHEN playback is stopped during Tone startup it does not schedule or start the transport', async () => {
+	let resolveToneStartup: (() => void) | undefined;
+	const toneStartup = new Promise<void>(resolve => {
+		resolveToneStartup = resolve;
+	});
+	contextResumeMock.mockImplementationOnce(() => toneStartup);
+
+	const metronomeService = createMetronomeService({
+		toneService: createToneService(),
+		signatureService: createSignatureService(),
+		samplerService: createSamplerService(),
+		transportService: createTransportService(),
+	});
+
+	const startPromise = metronomeService.start();
+	await vi.waitFor(() => {
+		expect(contextResumeMock).toHaveBeenCalledOnce();
+	});
+	metronomeService.stop();
+
+	if (resolveToneStartup === undefined) {
+		throw new Error('Expected Tone startup to be pending.');
+	}
+	resolveToneStartup();
+	await startPromise;
+
+	expect(transportScheduleRepeatMock).not.toHaveBeenCalled();
+	expect(transportStartMock).not.toHaveBeenCalled();
+	expect(metronomeService.isPlaying()).toBe(false);
+});
+
+it('WHEN scheduled beats arrive it selects samples, forwards audio time, and updates the beat', async () => {
+	const samplerService = createSamplerService();
+	const signatureService = createSignatureService();
+	signatureService.setNum(2);
+	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
+	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
+
+	const metronomeService = createMetronomeService({
+		toneService: createToneService(),
+		signatureService,
+		samplerService,
+		transportService: createTransportService(),
+	});
+	await metronomeService.start();
+
+	const ordinarySampler = toneSamplerMockInstances[0];
+	const measureStartSampler = toneSamplerMockInstances[1];
+	const scheduledBeat = scheduledBeats[0];
+	if (
+		ordinarySampler === undefined ||
+		measureStartSampler === undefined ||
+		scheduledBeat === undefined
+	) {
+		throw new Error('Expected both sampler mocks and the scheduled beat to be created.');
+	}
+	ordinarySampler.options.onload();
+	measureStartSampler.options.onload();
+
+	scheduledBeat.callback(1.25);
+	scheduledBeat.callback(1.5);
+	scheduledBeat.callback(1.75);
+
+	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
+		{ note: 'C4', duration: '8n', scheduledTime: 1.75 },
+	]);
+	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C4', duration: '8n', scheduledTime: 1.5 },
+	]);
+	expect(metronomeService.currentBeat()).toBe(1);
+});
+
+it('WHEN playback stops it unschedules, stops the transport, and resets to beat one', async () => {
+	const signatureService = createSignatureService();
+	const metronomeService = createMetronomeService({
+		toneService: createToneService(),
+		signatureService,
+		samplerService: createSamplerService(),
+		transportService: createTransportService(),
+	});
+	await metronomeService.start();
+
+	const scheduledBeat = scheduledBeats[0];
+	if (scheduledBeat === undefined) {
+		throw new Error('Expected the transport beat to be scheduled.');
+	}
+	scheduledBeat.callback(1.25);
+	scheduledBeat.callback(1.5);
+
+	metronomeService.stop();
+
+	expect(transportClearMock).toHaveBeenCalledOnce();
+	expect(transportClearMock).toHaveBeenCalledWith(1);
+	expect(transportStopMock).toHaveBeenCalledOnce();
+	expect(metronomeService.isPlaying()).toBe(false);
+	expect(metronomeService.currentBeat()).toBe(1);
+});

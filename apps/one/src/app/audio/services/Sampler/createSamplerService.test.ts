@@ -98,7 +98,9 @@ it('WHEN an ordinary beat is requested it plays the ordinary sample', () => {
 	samplerService.playSample(2);
 
 	expect(ordinarySampler.triggerAttackReleaseCalls).toHaveLength(1);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([{ note: 'C4', duration: '8n' }]);
+	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C4', duration: '8n', scheduledTime: undefined },
+	]);
 });
 
 it('WHEN beat one is requested and measure-start is loaded it replaces ordinary playback', () => {
@@ -118,7 +120,26 @@ it('WHEN beat one is requested and measure-start is loaded it replaces ordinary 
 
 	expect(ordinarySampler.triggerAttackReleaseCalls).toHaveLength(0);
 	expect(measureStartSampler.triggerAttackReleaseCalls).toHaveLength(1);
-	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([{ note: 'C4', duration: '8n' }]);
+	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C4', duration: '8n', scheduledTime: undefined },
+	]);
+});
+
+it('WHEN a scheduled time is supplied it forwards it to the Tone sampler', () => {
+	const samplerService = createSamplerService();
+	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
+
+	const ordinarySampler = toneSamplerMockInstances[0];
+	if (ordinarySampler === undefined) {
+		throw new Error('Expected the ordinary sampler mock to be created.');
+	}
+	ordinarySampler.options.onload();
+
+	samplerService.playSample(2, 1.25);
+
+	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
+	]);
 });
 
 it('WHEN beat one is requested before measure-start loads it falls back to ordinary', () => {
@@ -135,7 +156,9 @@ it('WHEN beat one is requested before measure-start loads it falls back to ordin
 	samplerService.playSample(1);
 
 	expect(ordinarySampler.triggerAttackReleaseCalls).toHaveLength(1);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([{ note: 'C4', duration: '8n' }]);
+	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C4', duration: '8n', scheduledTime: undefined },
+	]);
 });
 
 it('WHEN a requested sample is unavailable it does not play audio', () => {

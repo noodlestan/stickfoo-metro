@@ -5,10 +5,14 @@ type ToneSamplerMockOptions = {
 type ToneSamplerMockInstance = {
 	sampleMap: Record<string, string | AudioBuffer>;
 	options: ToneSamplerMockOptions;
-	triggerAttackReleaseCalls: { note: string; duration: string }[];
+	triggerAttackReleaseCalls: {
+		note: string;
+		duration: string;
+		scheduledTime: number | undefined;
+	}[];
 	disposed: boolean;
 	toDestination: () => ToneSamplerMockInstance;
-	triggerAttackRelease: (note: string, duration: string) => void;
+	triggerAttackRelease: (note: string, duration: string, scheduledTime?: number) => void;
 	dispose: () => void;
 };
 
@@ -20,7 +24,11 @@ export function createToneSamplerMock() {
 		Sampler: class {
 			readonly sampleMap: Record<string, string | AudioBuffer>;
 			readonly options: ToneSamplerMockOptions;
-			readonly triggerAttackReleaseCalls: { note: string; duration: string }[] = [];
+			readonly triggerAttackReleaseCalls: {
+				note: string;
+				duration: string;
+				scheduledTime: number | undefined;
+			}[] = [];
 			disposed = false;
 
 			constructor(
@@ -36,8 +44,8 @@ export function createToneSamplerMock() {
 				return this;
 			}
 
-			triggerAttackRelease(note: string, duration: string): void {
-				this.triggerAttackReleaseCalls.push({ note, duration });
+			triggerAttackRelease(note: string, duration: string, scheduledTime?: number): void {
+				this.triggerAttackReleaseCalls.push({ note, duration, scheduledTime });
 			}
 
 			dispose(): void {

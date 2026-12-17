@@ -58,7 +58,7 @@ export function createSamplerService(): SamplerService {
 		return slots[slot].isReady();
 	}
 
-	function playSample(beat: number): void {
+	function playSample(beat: number, scheduledTime?: number): void {
 		let selectedSlot: SampleSlot = ORDINARY_SAMPLE_SLOT;
 		if (beat === 1 && isSampleReady(MEASURE_START_SAMPLE_SLOT)) {
 			selectedSlot = MEASURE_START_SAMPLE_SLOT;
@@ -74,7 +74,7 @@ export function createSamplerService(): SamplerService {
 			return;
 		}
 
-		sampler.triggerAttackRelease(SAMPLE_NOTE, SAMPLE_DURATION);
+		sampler.triggerAttackRelease(SAMPLE_NOTE, SAMPLE_DURATION, scheduledTime);
 	}
 
 	return {
