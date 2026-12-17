@@ -1,0 +1,78 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+
+import {
+	scheduledBeats,
+	transportClearMock,
+	transportScheduleRepeatMock,
+	transportStartMock,
+	transportStopMock,
+} from '../../../../test/helpers/transport';
+import { createTransportService } from './index';
+
+vi.mock('tone', async () => {
+	const { createToneTransportMock } = await import('../../../../test/helpers/transport');
+
+	return createToneTransportMock();
+});
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	scheduledBeats.length = 0;
+});
+
+it('WHEN the service is created it does not start or schedule the transport', () => {
+	createTransportService();
+
+	expect(transportStartMock).not.toHaveBeenCalled();
+	expect(transportStopMock).not.toHaveBeenCalled();
+	expect(transportScheduleRepeatMock).not.toHaveBeenCalled();
+});
+
+it('WHEN the service starts and stops it calls the transport lifecycle methods', () => {
+	const transportService = createTransportService();
+
+	transportService.start();
+	transportService.stop();
+
+	expect(transportStartMock).toHaveBeenCalledOnce();
+	expect(transportStopMock).toHaveBeenCalledOnce();
+});
+
+it('WHEN a beat is scheduled it registers a quarter-note repeat and returns its event id', () => {
+	const transportService = createTransportService();
+	const callback = () => {};
+
+	const eventId = transportService.scheduleBeat(callback);
+
+	expect(transportScheduleRepeatMock).toHaveBeenCalledOnce();
+	expect(transportScheduleRepeatMock).toHaveBeenCalledWith(callback, '4n');
+	expect(eventId).toBe(1);
+});
+
+it('WHEN the scheduled callback runs it receives Tone Transport scheduled time', () => {
+	const transportService = createTransportService();
+	const scheduledTimes: number[] = [];
+
+	transportService.scheduleBeat(scheduledTime => {
+		scheduledTimes.push(scheduledTime);
+	});
+
+	const scheduledBeat = scheduledBeats[0];
+	if (scheduledBeat === undefined) {
+		throw new Error('Expected the Tone Transport mock to capture the scheduled beat.');
+	}
+
+	scheduledBeat.callback(1.25);
+
+	expect(scheduledTimes).toEqual([1.25]);
+});
+
+it('WHEN a beat is unscheduled it clears the matching transport event id', () => {
+	const transportService = createTransportService();
+	const eventId = transportService.scheduleBeat(() => {});
+
+	transportService.unscheduleBeat(eventId);
+
+	expect(transportClearMock).toHaveBeenCalledOnce();
+	expect(transportClearMock).toHaveBeenCalledWith(eventId);
+});
