@@ -32,12 +32,14 @@ it('WHEN App mounts at the default route it renders the heading, Start Button, a
 			button => button.textContent?.trim() === 'Start metronome',
 		);
 		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
+		const beatSpaces = document.body.querySelectorAll('[data-flash-beat-spaces] li');
 
 		expect(window.location.pathname).toBe('/');
 		expect(headings).toHaveLength(1);
 		expect(headings[0]?.textContent).toBe('Metro One');
 		expect(proofButtons).toHaveLength(1);
 		expect(visualizationScreens).toHaveLength(1);
+		expect(beatSpaces).toHaveLength(4);
 	} finally {
 		dispose();
 		restoreDialogMethods();
