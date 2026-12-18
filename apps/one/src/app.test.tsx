@@ -87,13 +87,16 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		const settingsTitle = settingsDialogs[0]?.querySelector('[id]');
 		expect(settingsTitle?.textContent?.trim()).toBe('Settings');
 		expect(settingsDialogs[0]?.getAttribute('aria-labelledby')).toBe(settingsTitle?.id);
-		const tempoLabel = Array.from(settingsDialogs[0]?.querySelectorAll('label') ?? []).find(
-			label => label.textContent?.trim() === 'Tempo (BPM)',
-		);
+		const dialogLabels = Array.from(settingsDialogs[0]?.querySelectorAll('label') ?? []);
+		const tempoLabel = dialogLabels.find(label => label.textContent?.trim() === 'Tempo (BPM)');
 		expect(tempoLabel).toBeDefined();
 		const tempoInput =
 			tempoLabel?.htmlFor === undefined ? null : document.getElementById(tempoLabel.htmlFor);
 		expect(tempoInput).toBeInstanceOf(HTMLInputElement);
+		const numLabel = dialogLabels.find(label => label.textContent?.trim() === 'Beats per measure');
+		expect(numLabel).toBeDefined();
+		const divLabel = dialogLabels.find(label => label.textContent?.trim() === 'Beat unit');
+		expect(divLabel).toBeDefined();
 
 		const closeButtons = Array.from(settingsDialogs[0]?.querySelectorAll('button') ?? []).filter(
 			button => button.textContent?.trim() === 'Close',

@@ -3,6 +3,7 @@ import { ContextRootProvider, createContextRoot } from '@no-comply/solid-context
 import { render } from 'solid-js/web';
 import { afterEach, expect, it } from 'vitest';
 
+import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
 import { SettingsForm } from './SettingsForm';
 
@@ -13,9 +14,10 @@ afterEach(() => {
 	dispose = undefined;
 	document.body.innerHTML = '';
 	tempoService.setBpm(DEFAULT_BPM);
+	signatureService.setSignature({ num: DEFAULT_SIG_NUM, div: DEFAULT_SIG_DIV });
 });
 
-function renderForm(): HTMLInputElement {
+function renderForm(): void {
 	const root = createContextRoot();
 	dispose = render(
 		() => (
@@ -25,14 +27,17 @@ function renderForm(): HTMLInputElement {
 		),
 		document.body,
 	);
+}
+
+function findControl<T extends HTMLElement>(labelText: string): T {
 	const label = Array.from(document.querySelectorAll('label')).find(
-		candidate => candidate.textContent?.trim() === 'Tempo (BPM)',
+		candidate => candidate.textContent?.trim() === labelText,
 	);
-	const input = label?.htmlFor === undefined ? null : document.getElementById(label.htmlFor);
-	if (!(input instanceof HTMLInputElement)) {
-		throw new Error('Expected the Tempo (BPM) input to be rendered.');
+	const control = label?.htmlFor === undefined ? null : document.getElementById(label.htmlFor);
+	if (control === null) {
+		throw new Error(`Expected the ${labelText} control to be rendered.`);
 	}
-	return input;
+	return control as T;
 }
 
 function setValue(input: HTMLInputElement, value: string): void {
@@ -42,18 +47,21 @@ function setValue(input: HTMLInputElement, value: string): void {
 
 it('renders the current tempo', () => {
 	tempoService.setBpm(140);
-	const input = renderForm();
+	renderForm();
+	const input = findControl<HTMLInputElement>('Tempo (BPM)');
 	expect(input.value).toBe('140');
 });
 
 it('applies a valid tempo', () => {
-	const input = renderForm();
+	renderForm();
+	const input = findControl<HTMLInputElement>('Tempo (BPM)');
 	setValue(input, '140');
 	expect(tempoService.bpm()).toBe(140);
 });
 
 it('clamps tempos below and above the MVP range', () => {
-	const input = renderForm();
+	renderForm();
+	const input = findControl<HTMLInputElement>('Tempo (BPM)');
 	setValue(input, '10');
 	expect(tempoService.bpm()).toBe(MIN_BPM);
 	setValue(input, '999');
@@ -62,7 +70,41 @@ it('clamps tempos below and above the MVP range', () => {
 
 it('ignores an empty value', () => {
 	tempoService.setBpm(120);
-	const input = renderForm();
+	renderForm();
+	const input = findControl<HTMLInputElement>('Tempo (BPM)');
 	setValue(input, '');
 	expect(tempoService.bpm()).toBe(120);
+});
+
+it('applies a valid numerator', () => {
+	renderForm();
+	const input = findControl<HTMLInputElement>('Beats per measure');
+	setValue(input, '3');
+	expect(signatureService.num()).toBe(3);
+});
+
+it('ignores unsupported numerators', () => {
+	renderForm();
+	const input = findControl<HTMLInputElement>('Beats per measure');
+	for (const value of ['13', '0', '2.5']) {
+		setValue(input, value);
+		expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
+	}
+});
+
+it('applies a supported beat unit', () => {
+	renderForm();
+	const select = findControl<HTMLSelectElement>('Beat unit');
+	select.value = '8';
+	select.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(signatureService.div()).toBe(8);
+});
+
+it('renders the current signature', () => {
+	signatureService.setSignature({ num: 6, div: 8 });
+	renderForm();
+	const numInput = findControl<HTMLInputElement>('Beats per measure');
+	const divSelect = findControl<HTMLSelectElement>('Beat unit');
+	expect(numInput.value).toBe('6');
+	expect(divSelect.value).toBe('8');
 });
