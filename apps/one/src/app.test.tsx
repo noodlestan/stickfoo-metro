@@ -87,7 +87,13 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		const settingsTitle = settingsDialogs[0]?.querySelector('[id]');
 		expect(settingsTitle?.textContent?.trim()).toBe('Settings');
 		expect(settingsDialogs[0]?.getAttribute('aria-labelledby')).toBe(settingsTitle?.id);
-		expect(settingsDialogs[0]?.textContent).toContain('Metronome settings will be available here.');
+		const tempoLabel = Array.from(settingsDialogs[0]?.querySelectorAll('label') ?? []).find(
+			label => label.textContent?.trim() === 'Tempo (BPM)',
+		);
+		expect(tempoLabel).toBeDefined();
+		const tempoInput =
+			tempoLabel?.htmlFor === undefined ? null : document.getElementById(tempoLabel.htmlFor);
+		expect(tempoInput).toBeInstanceOf(HTMLInputElement);
 
 		const closeButtons = Array.from(settingsDialogs[0]?.querySelectorAll('button') ?? []).filter(
 			button => button.textContent?.trim() === 'Close',

@@ -3,6 +3,7 @@ import { Button, Display, ModalDialog } from '@no-comply/standard-ui';
 import { Show, type Component } from 'solid-js';
 
 import { deferDetachedDialogShow } from './deferDetachedDialogShow';
+import { SettingsForm } from './SettingsForm';
 import type { SettingsDialogProps } from './types';
 
 deferDetachedDialogShow();
@@ -21,7 +22,7 @@ export const SettingsDialog: Component<SettingsDialogProps> = props => {
 						<Display level={2} {...childrenProps.dialog.$label}>
 							Settings
 						</Display>
-						<p>Metronome settings will be available here.</p>
+						<SettingsForm />
 						<Button variant="secondary" onPress={() => handleDiscard(childrenProps.dialog.context)}>
 							Close
 						</Button>
