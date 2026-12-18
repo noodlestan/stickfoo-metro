@@ -34,6 +34,12 @@ afterEach(() => {
 	metronomeService.stop();
 });
 
+function beatStates(): (string | null)[] {
+	return Array.from(document.body.querySelectorAll('[data-flash-beat-spaces] li'), space =>
+		space.getAttribute('data-state'),
+	);
+}
+
 function findButton(label: string): HTMLButtonElement {
 	const button = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
 		candidate => candidate.textContent?.trim() === label,
@@ -197,6 +203,70 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 		expect(metronomeService.isPlaying()).toBe(false);
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
+	} finally {
+		dispose();
+		restoreDialogMethods();
+		restoreMatchMedia();
+	}
+});
+
+it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat one keeping them rendered, and restart schedules one new beat', async () => {
+	const ordinarySampler = findSamplerBySource('/audio/metronome/wood.mp3');
+	const measureStartSampler = findSamplerBySource('/audio/metronome/click.wav');
+	ordinarySampler.options.onload();
+	measureStartSampler.options.onload();
+
+	const restoreMatchMedia = installMatchMediaStub();
+	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
+	const dispose = render(() => <App />, document.body);
+
+	try {
+		await flushAsync();
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+
+		findButton('Start metronome').click();
+		await vi.waitFor(() => {
+			expect(metronomeService.isPlaying()).toBe(true);
+		});
+		await flushAsync();
+
+		const scheduledBeat = scheduledBeats[0];
+		if (scheduledBeat === undefined) {
+			throw new Error('Expected a scheduled beat after Start.');
+		}
+
+		scheduledBeat.callback(1.25);
+		await flushAsync();
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+
+		scheduledBeat.callback(1.5);
+		await flushAsync();
+		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+
+		findButton('Stop metronome').click();
+		await flushAsync();
+
+		expect(metronomeService.isPlaying()).toBe(false);
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+
+		findButton('Start metronome').click();
+		await vi.waitFor(() => {
+			expect(metronomeService.isPlaying()).toBe(true);
+		});
+		await flushAsync();
+
+		expect(scheduledBeats).toHaveLength(2);
+		const restartedBeat = scheduledBeats[1];
+		if (restartedBeat === undefined) {
+			throw new Error('Expected a scheduled beat after restart.');
+		}
+		restartedBeat.callback(2);
+		await flushAsync();
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+		restartedBeat.callback(2.25);
+		await flushAsync();
+		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
 	} finally {
 		dispose();
 		restoreDialogMethods();

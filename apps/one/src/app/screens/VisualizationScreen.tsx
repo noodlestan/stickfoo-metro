@@ -43,7 +43,12 @@ export const VisualizationScreen: Component = () => {
 
 	return (
 		<Flash
-			beatSpaces={<BeatSpaces beatsPerMeasure={signatureService.num()} />}
+			beatSpaces={
+				<BeatSpaces
+					beatsPerMeasure={signatureService.num()}
+					currentBeat={metronomeService.currentBeat()}
+				/>
+			}
 			controls={
 				<>
 					<Display level={1}>Metro One</Display>
