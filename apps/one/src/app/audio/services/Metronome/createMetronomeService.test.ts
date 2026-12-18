@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
 import {
 	scheduledBeats,
+	transportBpmMock,
 	transportClearMock,
 	transportScheduleRepeatMock,
 	transportStartMock,
@@ -11,6 +12,7 @@ import {
 import { contextResumeMock } from '../../../../test/helpers/tone/toneMock';
 import { createSamplerService, MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT } from '../Sampler';
 import { createSignatureService } from '../Signature';
+import { createTempoService } from '../Tempo';
 import { createToneService } from '../Tone';
 import { createTransportService } from '../Transport';
 import { createMetronomeService } from './index';
@@ -33,11 +35,13 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	toneSamplerMockInstances.length = 0;
 	scheduledBeats.length = 0;
+	transportBpmMock.value = 120;
 });
 
 it('WHEN the service is created it is stopped at beat one', () => {
 	const metronomeService = createMetronomeService({
 		toneService: createToneService(),
+		tempoService: createTempoService(),
 		signatureService: createSignatureService(),
 		samplerService: createSamplerService(),
 		transportService: createTransportService(),
@@ -52,6 +56,7 @@ it('WHEN the service is created it is stopped at beat one', () => {
 it('WHEN playback starts it unlocks Tone and starts the established transport', async () => {
 	const metronomeService = createMetronomeService({
 		toneService: createToneService(),
+		tempoService: createTempoService(),
 		signatureService: createSignatureService(),
 		samplerService: createSamplerService(),
 		transportService: createTransportService(),
@@ -60,9 +65,27 @@ it('WHEN playback starts it unlocks Tone and starts the established transport', 
 	await metronomeService.start();
 
 	expect(contextResumeMock).toHaveBeenCalledOnce();
+	expect(transportBpmMock.value).toBe(100);
 	expect(scheduledBeats).toHaveLength(1);
 	expect(transportStartMock).toHaveBeenCalledOnce();
 	expect(metronomeService.isPlaying()).toBe(true);
+});
+
+it('WHEN playback starts with a custom tempo it applies that BPM to the transport', async () => {
+	const tempoService = createTempoService();
+	tempoService.setBpm(132);
+
+	const metronomeService = createMetronomeService({
+		toneService: createToneService(),
+		tempoService,
+		signatureService: createSignatureService(),
+		samplerService: createSamplerService(),
+		transportService: createTransportService(),
+	});
+
+	await metronomeService.start();
+
+	expect(transportBpmMock.value).toBe(132);
 });
 
 it('WHEN playback is stopped during Tone startup it does not schedule or start the transport', async () => {
@@ -74,6 +97,7 @@ it('WHEN playback is stopped during Tone startup it does not schedule or start t
 
 	const metronomeService = createMetronomeService({
 		toneService: createToneService(),
+		tempoService: createTempoService(),
 		signatureService: createSignatureService(),
 		samplerService: createSamplerService(),
 		transportService: createTransportService(),
@@ -105,6 +129,7 @@ it('WHEN scheduled beats arrive it selects samples, forwards audio time, and upd
 
 	const metronomeService = createMetronomeService({
 		toneService: createToneService(),
+		tempoService: createTempoService(),
 		signatureService,
 		samplerService,
 		transportService: createTransportService(),
@@ -147,6 +172,7 @@ it('WHEN playback stops it unschedules, stops the transport, and resets to beat 
 	const signatureService = createSignatureService();
 	const metronomeService = createMetronomeService({
 		toneService: createToneService(),
+		tempoService: createTempoService(),
 		signatureService,
 		samplerService: createSamplerService(),
 		transportService: createTransportService(),

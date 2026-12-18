@@ -5,7 +5,8 @@ import type { MetronomeService, MetronomeServiceDependencies } from './types';
 export function createMetronomeService(
 	dependencies: MetronomeServiceDependencies,
 ): MetronomeService {
-	const { toneService, signatureService, samplerService, transportService } = dependencies;
+	const { toneService, tempoService, signatureService, samplerService, transportService } =
+		dependencies;
 	const [isPlaying, setIsPlaying] = createSignal(false);
 	const [currentBeat, setCurrentBeat] = createSignal(1);
 	let scheduledBeatId: number | undefined;
@@ -32,6 +33,10 @@ export function createMetronomeService(
 			return;
 		}
 
+		const bpm = tempoService?.bpm();
+		if (bpm !== undefined) {
+			transportService.setBpm?.(bpm);
+		}
 		scheduledBeatId = transportService.scheduleBeat(handleBeat);
 		setIsPlaying(true);
 		transportService.start();

@@ -9,6 +9,8 @@ type ScheduledBeat = {
 
 export const scheduledBeats: ScheduledBeat[] = [];
 
+export const transportBpmMock = { value: 120 };
+
 export const transportStartMock = vi.fn<() => void>();
 export const transportStopMock = vi.fn<() => void>();
 export const transportClearMock = vi.fn<(id: number) => void>();
@@ -23,6 +25,7 @@ export const transportScheduleRepeatMock = vi.fn<
 export function createToneTransportMock() {
 	return {
 		Transport: {
+			bpm: transportBpmMock,
 			start: transportStartMock,
 			stop: transportStopMock,
 			scheduleRepeat: transportScheduleRepeatMock,

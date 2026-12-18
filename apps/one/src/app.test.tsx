@@ -1,12 +1,26 @@
 // @vitest-environment jsdom
 import { render } from 'solid-js/web';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import App from './app';
 import { installDialogMethodsStub } from './test/helpers/browser/installDialogMethodsStub';
 import { installMatchMediaStub } from './test/helpers/browser/installMatchMediaStub';
 
-it('WHEN App mounts at the default route it renders the heading, proof Button, and Visualization', () => {
+vi.mock('tone', async () => {
+	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
+		import('./test/helpers/sampler'),
+		import('./test/helpers/transport'),
+		import('./test/helpers/tone/toneMock'),
+	]);
+
+	return {
+		...toneMocks,
+		...samplerMocks.createToneSamplerMock(),
+		...transportMocks.createToneTransportMock(),
+	};
+});
+
+it('WHEN App mounts at the default route it renders the heading, Start Button, and Visualization', () => {
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
 	window.history.replaceState(null, '', '/');
@@ -52,7 +66,7 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		expect(visualizationScreens).toHaveLength(1);
 		expect(visualizationScreens[0]?.querySelector('[data-visualization-content]')).not.toBeNull();
 		expect(Array.from(headings, heading => heading.textContent)).toEqual(['Metro One']);
-		expect(buttonNames).toEqual(['Start metronome', 'Play test tone', 'About', 'Settings']);
+		expect(buttonNames).toEqual(['Start metronome', 'Stop metronome', 'About', 'Settings']);
 		expect(settingsTriggers).toHaveLength(1);
 		expect(aboutTriggers).toHaveLength(1);
 		expect(settingsTriggers[0]?.getAttribute('aria-haspopup')).toBe('dialog');

@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import {
 	scheduledBeats,
+	transportBpmMock,
 	transportClearMock,
 	transportScheduleRepeatMock,
 	transportStartMock,
@@ -18,6 +19,7 @@ vi.mock('tone', async () => {
 beforeEach(() => {
 	vi.clearAllMocks();
 	scheduledBeats.length = 0;
+	transportBpmMock.value = 120;
 });
 
 it('WHEN the service is created it does not start or schedule the transport', () => {
@@ -36,6 +38,14 @@ it('WHEN the service starts and stops it calls the transport lifecycle methods',
 
 	expect(transportStartMock).toHaveBeenCalledOnce();
 	expect(transportStopMock).toHaveBeenCalledOnce();
+});
+
+it('WHEN the BPM is set it writes the value to Tone Transport', () => {
+	const transportService = createTransportService();
+
+	transportService.setBpm(100);
+
+	expect(transportBpmMock.value).toBe(100);
 });
 
 it('WHEN a beat is scheduled it registers a quarter-note repeat and returns its event id', () => {

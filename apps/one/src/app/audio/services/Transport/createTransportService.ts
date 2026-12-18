@@ -11,6 +11,12 @@ export function createTransportService(): TransportService {
 		Transport.stop();
 	}
 
+	function setBpm(bpm: number): void {
+		if (Transport.bpm) {
+			Transport.bpm.value = bpm;
+		}
+	}
+
 	function scheduleBeat(callback: BeatCallback): number {
 		return Transport.scheduleRepeat(callback, '4n');
 	}
@@ -22,6 +28,7 @@ export function createTransportService(): TransportService {
 	return {
 		start,
 		stop,
+		setBpm,
 		scheduleBeat,
 		unscheduleBeat,
 	};
