@@ -142,6 +142,27 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 	}
 });
 
+it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, one controls region, and no visualisation-mode selector', () => {
+	const restoreMatchMedia = installMatchMediaStub();
+	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
+	const dispose = render(() => <App />, document.body);
+
+	try {
+		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
+
+		expect(visualizationScreens).toHaveLength(1);
+		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-beat-spaces]')).toHaveLength(1);
+		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-controls]')).toHaveLength(1);
+		expect(visualizationScreens[0]?.querySelector('select')).toBeNull();
+		expect(visualizationScreens[0]?.querySelector('[data-visualization-mode]')).toBeNull();
+	} finally {
+		dispose();
+		restoreDialogMethods();
+		restoreMatchMedia();
+	}
+});
+
 it('WHEN Stop is pressed it halts playback and resets the visible beat to one', async () => {
 	const ordinarySampler = findSamplerBySource('/audio/metronome/wood.mp3');
 	const measureStartSampler = findSamplerBySource('/audio/metronome/click.wav');

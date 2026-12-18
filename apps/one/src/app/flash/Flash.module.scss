@@ -1,0 +1,23 @@
+@layer app {
+  .Flash {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    block-size: 100%;
+    overflow: hidden;
+  }
+
+  .-BeatSpaces {
+    display: grid;
+    min-block-size: 0;
+    place-items: center;
+  }
+
+  .-Controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+}

@@ -64,7 +64,8 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		);
 
 		expect(visualizationScreens).toHaveLength(1);
-		expect(visualizationScreens[0]?.querySelector('[data-visualization-content]')).not.toBeNull();
+		expect(visualizationScreens[0]?.querySelector('[data-flash-beat-spaces]')).not.toBeNull();
+		expect(visualizationScreens[0]?.querySelector('[data-flash-controls]')).not.toBeNull();
 		expect(Array.from(headings, heading => heading.textContent)).toEqual(['Metro One']);
 		expect(buttonNames).toEqual(['Start metronome', 'Stop metronome', 'About', 'Settings']);
 		expect(settingsTriggers).toHaveLength(1);
