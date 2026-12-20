@@ -16,7 +16,7 @@
 
 **Consumers:** TBD
 
-**Private:** `true`
+**Private:** `false`
 
 **Workspaces:** `apps/*`, `libs/*`
 
