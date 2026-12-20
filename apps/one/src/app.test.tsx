@@ -12,11 +12,12 @@ vi.mock('tone', async () => {
 		import('./test/helpers/transport'),
 		import('./test/helpers/tone/toneMock'),
 	]);
+	const transportMock = transportMocks.createToneTransportMock();
 
 	return {
 		...toneMocks,
-		...samplerMocks.createToneSamplerMock(),
-		...transportMocks.createToneTransportMock(),
+		Sampler: samplerMocks.ToneSamplerDouble,
+		getTransport: () => transportMock,
 	};
 });
 

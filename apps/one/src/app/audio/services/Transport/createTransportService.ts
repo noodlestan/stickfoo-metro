@@ -1,28 +1,30 @@
-import { Transport } from 'tone';
+import { getTransport } from 'tone';
 
 import { type BeatCallback, type TransportService } from './types';
 
 export function createTransportService(): TransportService {
+	const transport = getTransport();
+
 	function start(): void {
-		Transport.start();
+		transport.start();
 	}
 
 	function stop(): void {
-		Transport.stop();
+		transport.stop();
 	}
 
 	function setBpm(bpm: number): void {
-		if (Transport.bpm) {
-			Transport.bpm.value = bpm;
+		if (transport.bpm) {
+			transport.bpm.value = bpm;
 		}
 	}
 
 	function scheduleBeat(callback: BeatCallback): number {
-		return Transport.scheduleRepeat(callback, '4n');
+		return transport.scheduleRepeat(callback, '4n');
 	}
 
 	function unscheduleBeat(id: number): void {
-		Transport.clear(id);
+		transport.clear(id);
 	}
 
 	return {

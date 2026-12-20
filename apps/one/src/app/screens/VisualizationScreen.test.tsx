@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { render } from 'solid-js/web';
+import { getTransport } from 'tone';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import App from '../../app';
-import { metronomeService } from '../audio/services/Metronome';
-import { toneSamplerMockInstances } from '../../test/helpers/sampler';
-import { scheduledBeats, transportBpmMock, transportStartMock } from '../../test/helpers/transport';
-import { contextResumeMock } from '../../test/helpers/tone/toneMock';
 import { installDialogMethodsStub } from '../../test/helpers/browser/installDialogMethodsStub';
 import { installMatchMediaStub } from '../../test/helpers/browser/installMatchMediaStub';
+import { toneSamplerMockInstances } from '../../test/helpers/sampler';
+import { contextResumeMock } from '../../test/helpers/tone/toneMock';
+import { scheduledBeats, transportBpmMock } from '../../test/helpers/transport';
+import { metronomeService } from '../audio/services/Metronome';
+
+const transportMock = getTransport();
+const transportStartMock = vi.mocked(transportMock.start);
 
 vi.mock('tone', async () => {
 	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
@@ -16,11 +20,12 @@ vi.mock('tone', async () => {
 		import('../../test/helpers/transport'),
 		import('../../test/helpers/tone/toneMock'),
 	]);
+	const transportMock = transportMocks.createToneTransportMock();
 
 	return {
 		...toneMocks,
-		...samplerMocks.createToneSamplerMock(),
-		...transportMocks.createToneTransportMock(),
+		Sampler: samplerMocks.ToneSamplerDouble,
+		getTransport: () => transportMock,
 	};
 });
 
@@ -56,7 +61,7 @@ async function flushAsync(): Promise<void> {
 }
 
 function findSamplerBySource(source: string) {
-	const sampler = toneSamplerMockInstances.find(candidate => candidate.sampleMap['C4'] === source);
+	const sampler = toneSamplerMockInstances.find(candidate => candidate.sampleMap.C4 === source);
 	if (sampler === undefined) {
 		throw new Error(`Expected a sampler loaded with ${source}.`);
 	}

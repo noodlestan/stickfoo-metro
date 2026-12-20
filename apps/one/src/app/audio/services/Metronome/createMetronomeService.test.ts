@@ -1,21 +1,22 @@
+import { getTransport } from 'tone';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
-import {
-	scheduledBeats,
-	transportBpmMock,
-	transportClearMock,
-	transportScheduleRepeatMock,
-	transportStartMock,
-	transportStopMock,
-} from '../../../../test/helpers/transport';
 import { contextResumeMock } from '../../../../test/helpers/tone/toneMock';
-import { createSamplerService, MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT } from '../Sampler';
+import { scheduledBeats, transportBpmMock } from '../../../../test/helpers/transport';
+import { MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT, createSamplerService } from '../Sampler';
 import { createSignatureService } from '../Signature';
 import { createTempoService } from '../Tempo';
 import { createToneService } from '../Tone';
 import { createTransportService } from '../Transport';
+
 import { createMetronomeService } from './index';
+
+const transportMock = getTransport();
+const transportClearMock = vi.mocked(transportMock.clear);
+const transportScheduleRepeatMock = vi.mocked(transportMock.scheduleRepeat);
+const transportStartMock = vi.mocked(transportMock.start);
+const transportStopMock = vi.mocked(transportMock.stop);
 
 vi.mock('tone', async () => {
 	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
@@ -23,11 +24,12 @@ vi.mock('tone', async () => {
 		import('../../../../test/helpers/transport'),
 		import('../../../../test/helpers/tone/toneMock'),
 	]);
+	const transportMock = transportMocks.createToneTransportMock();
 
 	return {
 		...toneMocks,
-		...samplerMocks.createToneSamplerMock(),
-		...transportMocks.createToneTransportMock(),
+		Sampler: samplerMocks.ToneSamplerDouble,
+		getTransport: () => transportMock,
 	};
 });
 
