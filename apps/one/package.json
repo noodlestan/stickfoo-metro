@@ -33,26 +33,31 @@
   "sideEffects": false,
   "scripts": {
     "dev": "vite",
+    "preview": "vite preview",
+    "start": "vite build && vite preview",
+    "lint": "prettier . -c && eslint . && tsc --noEmit",
+    "lint:fix": "prettier . -c --write && eslint . --fix",
     "build": "vite build",
-    "lint": "prettier . -c",
-    "type-check": "tsc --noEmit",
-    "test:unit": "vitest",
-    "test": "npm run test:unit -- --run",
-    "ci": "npm run lint && npm run type-check && npm run test:unit -- --run && npm run build"
+    "build:clean": "rm -rf dist",
+    "test": "vitest run",
+    "test:ci": "vitest run --coverage",
+    "test:watch": "vitest",
+    "ci": "npm run lint && npm run build && npm run test:ci"
   },
   "dependencies": {
-    "@no-comply/solid-contexts": "*",
-    "@no-comply/solid-dev-tools": "*",
-    "@no-comply/standard-ui": "*",
+    "@no-comply/solid-contexts": "0.0.12",
+    "@no-comply/solid-dev-tools": "0.0.12",
+    "@no-comply/standard-ui": "0.0.12",
     "@solidjs/router": "0.16.1",
     "solid-js": "1.9.17",
-    "tone": "^14.9.17"
+    "tone": "14.9.17"
   },
   "devDependencies": {
     "@noodlestan/conventions-application": "0.2.0",
     "jsdom": "30.0.1",
     "sass-embedded": "1.109.0",
     "vite-plugin-solid": "2.11.14",
-    "vite-plugin-solid-svg": "0.8.1"
+    "vite-plugin-solid-svg": "0.8.1",
+    "vitest": "5.0.5"
   }
 }
