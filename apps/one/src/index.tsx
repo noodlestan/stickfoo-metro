@@ -1,6 +1,7 @@
 import './styles/layers.css';
 import './styles/reset.css';
 import { render } from 'solid-js/web';
+
 import App from './app';
 
 const rootElement = document.getElementById('root');

@@ -1,5 +1,5 @@
-import { useNavigate } from '@solidjs/router';
 import { Button, Display, Surface } from '@no-comply/standard-ui';
+import { useNavigate } from '@solidjs/router';
 import { type Component } from 'solid-js';
 
 export const AboutScreen: Component = () => {

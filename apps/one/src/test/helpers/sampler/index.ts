@@ -1,1 +1,1 @@
-export { createToneSamplerMock, toneSamplerMockInstances } from './createToneSamplerMock';
+export { ToneSamplerDouble, toneSamplerMockInstances } from './ToneSamplerDouble';

@@ -1,6 +1,6 @@
-import { useNavigate } from '@solidjs/router';
 import { Button, Display } from '@no-comply/standard-ui';
-import { createSignal, Show, type Component } from 'solid-js';
+import { useNavigate } from '@solidjs/router';
+import { type Component, Show, createSignal } from 'solid-js';
 
 import { metronomeService } from '../audio/services/Metronome';
 import { signatureService } from '../audio/services/Signature';

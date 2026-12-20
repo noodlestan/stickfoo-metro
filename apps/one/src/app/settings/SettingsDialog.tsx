@@ -1,18 +1,18 @@
 import type { ModalContext } from '@no-comply/solid-contexts';
 import { Button, Display, ModalDialog } from '@no-comply/standard-ui';
-import { Show, type Component } from 'solid-js';
+import { type Component, Show } from 'solid-js';
 
-import { deferDetachedDialogShow } from './deferDetachedDialogShow';
 import { SettingsForm } from './SettingsForm';
+import { deferDetachedDialogShow } from './deferDetachedDialogShow';
 import type { SettingsDialogProps } from './types';
 
 deferDetachedDialogShow();
 
 export const SettingsDialog: Component<SettingsDialogProps> = props => {
-	function handleDiscard(context: ModalContext): void {
-		void context.close();
+	const handleDiscard = (context: ModalContext) => {
+		context.close();
 		props.onClose();
-	}
+	};
 
 	return (
 		<Show when={props.show}>

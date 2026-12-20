@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { contextResumeMock } from '../../../../test/helpers/tone/toneMock';
+
 import { createToneService } from './index';
 
 vi.mock('tone', () => import('../../../../test/helpers/tone/toneMock'));

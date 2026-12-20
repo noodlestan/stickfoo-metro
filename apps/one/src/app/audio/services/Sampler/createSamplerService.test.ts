@@ -1,17 +1,18 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
+
 import {
 	MEASURE_START_SAMPLE_SLOT,
 	ORDINARY_SAMPLE_SLOT,
-	createSamplerService,
 	type SampleSlot,
+	createSamplerService,
 } from './index';
-import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
 
 vi.mock('tone', async () => {
-	const { createToneSamplerMock } = await import('../../../../test/helpers/sampler');
+	const { ToneSamplerDouble } = await import('../../../../test/helpers/sampler');
 
-	return createToneSamplerMock();
+	return { Sampler: ToneSamplerDouble };
 });
 
 beforeEach(() => {

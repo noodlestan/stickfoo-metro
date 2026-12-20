@@ -1,4 +1,4 @@
-import { createSignal, type Accessor, type Setter } from 'solid-js';
+import { type Accessor, type Setter, createSignal } from 'solid-js';
 import { Sampler } from 'tone';
 
 import {
@@ -35,9 +35,9 @@ export function createSamplerService(): SamplerService {
 		const slotState = slots[slot];
 		slotState.setReady(false);
 
-		let currentSampler: Sampler | undefined;
+		const state: { currentSampler: Sampler | undefined } = { currentSampler: undefined };
 		const onload = () => {
-			if (currentSampler === undefined || slotState.sampler !== currentSampler) {
+			if (state.currentSampler === undefined || slotState.sampler !== state.currentSampler) {
 				return;
 			}
 
@@ -47,7 +47,7 @@ export function createSamplerService(): SamplerService {
 		const samplerOptions = { onload };
 		const sampler = new Sampler(sampleMap, samplerOptions);
 		const previousSampler = slotState.sampler;
-		currentSampler = sampler;
+		state.currentSampler = sampler;
 		slotState.sampler = sampler;
 
 		sampler.toDestination();

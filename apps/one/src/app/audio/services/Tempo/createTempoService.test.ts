@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { createTempoService, DEFAULT_BPM, MAX_BPM, MIN_BPM } from './index';
+import { DEFAULT_BPM, MAX_BPM, MIN_BPM, createTempoService } from './index';
 
 it('WHEN the service is created it exposes the default BPM', () => {
 	const tempoService = createTempoService();

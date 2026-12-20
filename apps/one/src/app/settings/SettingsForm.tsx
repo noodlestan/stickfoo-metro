@@ -1,5 +1,5 @@
 import { Field, NumberInput, Select } from '@no-comply/standard-ui';
-import { For, type Component } from 'solid-js';
+import { type Component, For } from 'solid-js';
 
 import {
 	SUPPORTED_SIG_DIVS,

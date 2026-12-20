@@ -5,6 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 
 import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
+
 import { SettingsForm } from './SettingsForm';
 
 let dispose: (() => void) | undefined;

@@ -21,14 +21,13 @@ export function deferDetachedDialogShow(): void {
 				return;
 			}
 
-			const dialog = this;
 			const showWhenConnected = (): void => {
-				if (!dialog.isConnected) {
+				if (!this.isConnected) {
 					requestAnimationFrame(showWhenConnected);
 					return;
 				}
 
-				nativeShowModal.call(dialog);
+				nativeShowModal.call(this);
 			};
 
 			queueMicrotask(showWhenConnected);

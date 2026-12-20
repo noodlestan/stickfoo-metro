@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 
 import {
-	createSignatureService,
 	DEFAULT_SIG_DIV,
 	DEFAULT_SIG_NUM,
 	SUPPORTED_SIG_DIVS,
 	SUPPORTED_SIG_NUMS,
+	createSignatureService,
 } from './index';
 
 it('WHEN the service is created it exposes the default signature', () => {

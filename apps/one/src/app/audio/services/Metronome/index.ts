@@ -3,6 +3,7 @@ import { signatureService } from '../Signature';
 import { tempoService } from '../Tempo';
 import { toneService } from '../Tone';
 import { createTransportService } from '../Transport';
+
 import { createMetronomeService } from './createMetronomeService';
 
 export { createMetronomeService } from './createMetronomeService';

@@ -1,10 +1,11 @@
 import { SystemContextProvider } from '@no-comply/solid-contexts';
 import { Router } from '@solidjs/router';
+import type { Component } from 'solid-js';
 
 import { AppRoot } from './app/index';
 import { Routes } from './app/navigation';
 
-export default function App() {
+const App: Component = () => {
 	return (
 		<SystemContextProvider>
 			<Router root={AppRoot}>
@@ -12,4 +13,6 @@ export default function App() {
 			</Router>
 		</SystemContextProvider>
 	);
-}
+};
+
+export default App;
