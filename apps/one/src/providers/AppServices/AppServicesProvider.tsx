@@ -3,14 +3,12 @@ import {
 	ContextVariantsProvider,
 	ExposeProvider,
 	FocusTargetsProvider,
-	ModalsProvider,
 	NavigationProvider,
 	SettingsProvider,
 	ShortcutsProvider,
 	createActiveContextsService,
 	createExposesService,
 	createFocusTargetsService,
-	createModalsService,
 	createNavigationService,
 	createSettingsService,
 	createShortcutsService,
@@ -28,7 +26,6 @@ export const AppServicesProvider: ParentComponent = props => {
 	const settings = createSettingsService();
 	const appServices = createAppServices();
 	const focus = createFocusTargetsService();
-	const modals = createModalsService();
 	const contexts = createActiveContextsService();
 	const shortcuts = createShortcutsService(contexts);
 	const exposeService = createExposesService({ expose: true });
@@ -44,15 +41,13 @@ export const AppServicesProvider: ParentComponent = props => {
 			<SettingsProvider service={settings}>
 				<AppServicesContext.Provider value={appServices}>
 					<FocusTargetsProvider service={focus}>
-						<ModalsProvider service={modals}>
-							<ActiveContextsProvider service={contexts}>
-								<ShortcutsProvider service={shortcuts}>
-									<ContextVariantsProvider>
-										<ExposeProvider service={exposeService}>{props.children}</ExposeProvider>
-									</ContextVariantsProvider>
-								</ShortcutsProvider>
-							</ActiveContextsProvider>
-						</ModalsProvider>
+						<ActiveContextsProvider service={contexts}>
+							<ShortcutsProvider service={shortcuts}>
+								<ContextVariantsProvider>
+									<ExposeProvider service={exposeService}>{props.children}</ExposeProvider>
+								</ContextVariantsProvider>
+							</ShortcutsProvider>
+						</ActiveContextsProvider>
 					</FocusTargetsProvider>
 				</AppServicesContext.Provider>
 			</SettingsProvider>
