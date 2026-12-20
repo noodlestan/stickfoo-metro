@@ -1,0 +1,35 @@
+# Module
+
+## Package: Metro One
+
+**Purpose:** Practice musical timing with a configurable metronome.
+
+**Description:** The first Stickfoo Metro metronome application.
+
+**Owner:** Project: Metro One
+
+**Namespace:** Namespace: Stickfoo
+
+**Author:** Noodlestan Collective
+
+**Path:** `apps/one/`
+
+**Canonical Name:** `@stickfoo/metro-one`
+
+**Code:** https://github.com/noodlestan/stickfoo-metro/tree/main/apps/one
+
+**Published:** `false`
+
+**Private:** `true`
+
+**Keywords:**
+
+- metronome
+- music
+- solidjs
+
+**Language:** TypeScript
+
+**PackageFile:** `package.json`
+
+**License:** License: Noodlestan 2026 MIT

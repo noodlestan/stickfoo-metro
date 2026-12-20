@@ -1,7 +1,7 @@
 {
   "name": "noodlestan/stickfoo-metro",
   "version": "0.0.1",
-  "description": "Monorepo containing the Stickfoo Metro application packages and source code.",
+  "description": "Monorepo for the Stickfoo Metro application packages, beginning with the first metronome application.",
   "keywords": [
     "metronome",
     "music",
