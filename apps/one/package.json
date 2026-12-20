@@ -46,8 +46,8 @@
   },
   "dependencies": {
     "@no-comply/solid-contexts": "0.0.12",
-    "@no-comply/solid-dev-tools": "0.0.12",
-    "@no-comply/standard-ui": "0.0.12",
+    "@no-comply/solid-dev-tools": "0.0.13",
+    "@no-comply/standard-ui": "0.0.13",
     "@solidjs/router": "0.16.1",
     "solid-js": "1.9.17",
     "tone": "14.9.17"
