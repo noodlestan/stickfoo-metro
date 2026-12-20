@@ -15,6 +15,7 @@
     "url": "https://github.com/noodlestan/stickfoo-metro.git"
   },
   "private": true,
+  "packageManager": "npm@11.12.1",
   "engines": {
     "node": "^24.0.0",
     "npm": "^11.12.1"
@@ -31,7 +32,6 @@
       "onFail": "error"
     }
   },
-  "packageManager": "npm@11.12.1",
   "workspaces": [
     "apps/*",
     "libs/*"

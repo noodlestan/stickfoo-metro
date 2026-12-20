@@ -49,3 +49,6 @@ pids
 # Test directories
 **/.coverage
 **/coverage
+
+# Editor settings
+.vscode/

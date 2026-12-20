@@ -8,24 +8,21 @@ Monorepo containing the Stickfoo Metro application packages and source code. Pla
 
 Agents SHOULD scan these files for relevant clarifications when faced with ambiguity or omissions that may result from missing definitions.
 
-- `_guide.md` — this file: system overview, layout, setup, verification.
-- `_records/project.art` — the project record.
+- `_guide.md` — this file.
 - `_records/repository.art` — the repository record.
 
 ## Repository Layout
 
 ```
-_guide.md      — this file
-_records/      — project, repository, and license records
-apps/          — application packages
-libs/          — extracted library packages
+_records/  — project, repository, and license records.
+apps/      — application packages.
+libs/      — extracted library packages.
 ```
 
 ## Records Management
 
 Records are co-located with the resources they describe in `_records/` directories:
 
-- **Project:** `_records/project.art`
 - **Repository:** `_records/repository.art`
 - **License:** `_records/license.art`
 
@@ -47,21 +44,6 @@ The following conventions apply to all packages in this repository:
 - `./node_modules/@noodlestan/conventions-solidjs/art/index.md` — SolidJS conventions.
 - `./node_modules/@noodlestan/conventions-jsx/art/index.md` — JSX conventions.
 - `./node_modules/@noodlestan/conventions-scss/art/index.md` — SCSS conventions.
-
-## Workflows
-
-Projects in this repository use the following workflows:
-
-| Workflow / Path                                                            | Purpose                                                                                           |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Planning Work** `$DOMAINS/work/workflows/planning-work/workflow.art`     | Create and manage work item lifecycles, collecting operational instructions according to context. |
-| **Delegating Work** `$DOMAINS/work/workflows/delegating-work/workflow.art` | Organize work delegation to sub-agents with validation, execution, and verification.              |
-| **Executing Work** `$DOMAINS/work/workflows/executing-work/workflow.art`   | Organize work execution in order to produce completed, verified outcomes and feedback.            |
-| **Deploying** `$DOMAINS/deployments/workflows/deploying/workflow.art`      | Organizes deployment of artefacts in operations.                                                  |
-
-## Planning
-
-Planning for this repository is maintained in `stickfoo-project/metro/apps/one/`. The relationship is declared in `package.json` through `artDependencies`.
 
 ## Operating Instructions
 
