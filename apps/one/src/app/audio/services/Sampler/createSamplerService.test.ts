@@ -1,6 +1,7 @@
+import type { Sampler } from 'tone';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
+import { ToneSamplerDouble } from '../../../../test/helpers/sampler/ToneSamplerDouble';
 
 import {
 	MEASURE_START_SAMPLE_SLOT,
@@ -9,23 +10,36 @@ import {
 	createSamplerService,
 } from './index';
 
+const samplerMocks: ToneSamplerDouble[] = [];
+
+class RecordingSamplerDouble extends ToneSamplerDouble {
+	constructor(sampleMap: Record<string, string | AudioBuffer>, options: { onload: () => void }) {
+		super(sampleMap, options);
+		samplerMocks.push(this);
+	}
+}
+
+function createSamplerServiceDouble() {
+	return createSamplerService({ Sampler: RecordingSamplerDouble as unknown as typeof Sampler });
+}
+
 vi.mock('tone', async () => {
-	const { ToneSamplerDouble } = await import('../../../../test/helpers/sampler');
+	const { ToneSamplerDouble } = await import('../../../../test/helpers/sampler/ToneSamplerDouble');
 
 	return { Sampler: ToneSamplerDouble };
 });
 
 beforeEach(() => {
-	toneSamplerMockInstances.length = 0;
+	samplerMocks.length = 0;
 });
 
 it('WHEN separate services load samples they retain independent slots', () => {
-	const firstSamplerService = createSamplerService();
-	const secondSamplerService = createSamplerService();
+	const firstSamplerService = createSamplerServiceDouble();
+	const secondSamplerService = createSamplerServiceDouble();
 
 	firstSamplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'first.wav');
 
-	const ordinarySampler = toneSamplerMockInstances[0];
+	const ordinarySampler = samplerMocks[0];
 	if (ordinarySampler === undefined) {
 		throw new Error('Expected the ordinary sampler mock to be created.');
 	}
@@ -36,13 +50,13 @@ it('WHEN separate services load samples they retain independent slots', () => {
 });
 
 it('WHEN both slots are loaded it reports readiness and keeps their sources', () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 
 	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
 	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
 
-	const ordinarySampler = toneSamplerMockInstances[0];
-	const measureStartSampler = toneSamplerMockInstances[1];
+	const ordinarySampler = samplerMocks[0];
+	const measureStartSampler = samplerMocks[1];
 	if (ordinarySampler === undefined || measureStartSampler === undefined) {
 		throw new Error('Expected both sampler mocks to be created.');
 	}
@@ -58,10 +72,10 @@ it('WHEN both slots are loaded it reports readiness and keeps their sources', ()
 it.each<SampleSlot>([ORDINARY_SAMPLE_SLOT, MEASURE_START_SAMPLE_SLOT])(
 	'WHEN the %s slot is replaced it resets readiness and disposes the prior sampler',
 	slot => {
-		const samplerService = createSamplerService();
+		const samplerService = createSamplerServiceDouble();
 		samplerService.loadSample(slot, 'old.wav');
 
-		const previousSampler = toneSamplerMockInstances[0];
+		const previousSampler = samplerMocks[0];
 		if (previousSampler === undefined) {
 			throw new Error('Expected the initial sampler mock to be created.');
 		}
@@ -76,7 +90,7 @@ it.each<SampleSlot>([ORDINARY_SAMPLE_SLOT, MEASURE_START_SAMPLE_SLOT])(
 
 		expect(samplerService.isSampleReady(slot)).toBe(false);
 
-		const replacementSampler = toneSamplerMockInstances[1];
+		const replacementSampler = samplerMocks[1];
 		if (replacementSampler === undefined) {
 			throw new Error('Expected the replacement sampler mock to be created.');
 		}
@@ -87,10 +101,10 @@ it.each<SampleSlot>([ORDINARY_SAMPLE_SLOT, MEASURE_START_SAMPLE_SLOT])(
 );
 
 it('WHEN an ordinary beat is requested it plays the ordinary sample', () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
 
-	const ordinarySampler = toneSamplerMockInstances[0];
+	const ordinarySampler = samplerMocks[0];
 	if (ordinarySampler === undefined) {
 		throw new Error('Expected the ordinary sampler mock to be created.');
 	}
@@ -105,12 +119,12 @@ it('WHEN an ordinary beat is requested it plays the ordinary sample', () => {
 });
 
 it('WHEN beat one is requested and measure-start is loaded it replaces ordinary playback', () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
 	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
 
-	const ordinarySampler = toneSamplerMockInstances[0];
-	const measureStartSampler = toneSamplerMockInstances[1];
+	const ordinarySampler = samplerMocks[0];
+	const measureStartSampler = samplerMocks[1];
 	if (ordinarySampler === undefined || measureStartSampler === undefined) {
 		throw new Error('Expected both sampler mocks to be created.');
 	}
@@ -127,10 +141,10 @@ it('WHEN beat one is requested and measure-start is loaded it replaces ordinary 
 });
 
 it('WHEN a scheduled time is supplied it forwards it to the Tone sampler', () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
 
-	const ordinarySampler = toneSamplerMockInstances[0];
+	const ordinarySampler = samplerMocks[0];
 	if (ordinarySampler === undefined) {
 		throw new Error('Expected the ordinary sampler mock to be created.');
 	}
@@ -144,11 +158,11 @@ it('WHEN a scheduled time is supplied it forwards it to the Tone sampler', () =>
 });
 
 it('WHEN beat one is requested before measure-start loads it falls back to ordinary', () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
 	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
 
-	const ordinarySampler = toneSamplerMockInstances[0];
+	const ordinarySampler = samplerMocks[0];
 	if (ordinarySampler === undefined) {
 		throw new Error('Expected the ordinary sampler mock to be created.');
 	}
@@ -163,10 +177,10 @@ it('WHEN beat one is requested before measure-start loads it falls back to ordin
 });
 
 it('WHEN a requested sample is unavailable it does not play audio', () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
 
-	const measureStartSampler = toneSamplerMockInstances[0];
+	const measureStartSampler = samplerMocks[0];
 	if (measureStartSampler === undefined) {
 		throw new Error('Expected the measure-start sampler mock to be created.');
 	}

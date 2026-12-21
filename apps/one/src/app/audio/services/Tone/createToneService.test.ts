@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { contextResumeMock } from '../../../../test/helpers/tone/toneMock';
+import { contextResumeMock } from '../../../../test/helpers/tone/contextResumeMock';
 
 import { createToneService } from './index';
 
-vi.mock('tone', () => import('../../../../test/helpers/tone/toneMock'));
+vi.mock('tone', async () => {
+	const { contextMock } = await import('../../../../test/helpers/tone/contextMock');
+
+	return { context: contextMock };
+});
 
 afterEach(() => {
 	vi.clearAllMocks();

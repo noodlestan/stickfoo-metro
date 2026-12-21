@@ -15,7 +15,13 @@ type SampleSlotState = {
 	setReady: Setter<boolean>;
 };
 
-export function createSamplerService(): SamplerService {
+type SamplerServiceDependencies = {
+	Sampler?: typeof Sampler;
+};
+
+export function createSamplerService({
+	Sampler: SamplerImpl = Sampler,
+}: SamplerServiceDependencies = {}): SamplerService {
 	const [ordinaryIsReady, setOrdinaryIsReady] = createSignal(false);
 	const [measureStartIsReady, setMeasureStartIsReady] = createSignal(false);
 	const slots: Record<SampleSlot, SampleSlotState> = {
@@ -45,7 +51,7 @@ export function createSamplerService(): SamplerService {
 		};
 		const sampleMap = { [SAMPLE_NOTE]: source };
 		const samplerOptions = { onload };
-		const sampler = new Sampler(sampleMap, samplerOptions);
+		const sampler = new SamplerImpl(sampleMap, samplerOptions);
 		const previousSampler = slotState.sampler;
 		state.currentSampler = sampler;
 		slotState.sampler = sampler;

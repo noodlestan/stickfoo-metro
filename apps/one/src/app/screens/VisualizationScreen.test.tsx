@@ -1,31 +1,38 @@
 // @vitest-environment jsdom
 import { render } from 'solid-js/web';
-import { getTransport } from 'tone';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import App from '../../app';
 import { installDialogMethodsStub } from '../../test/helpers/browser/installDialogMethodsStub';
 import { installMatchMediaStub } from '../../test/helpers/browser/installMatchMediaStub';
-import { toneSamplerMockInstances } from '../../test/helpers/sampler';
-import { contextResumeMock } from '../../test/helpers/tone/toneMock';
-import { scheduledBeats, transportBpmMock } from '../../test/helpers/transport';
+import { ToneSamplerDouble } from '../../test/helpers/sampler/ToneSamplerDouble';
+import { contextResumeMock } from '../../test/helpers/tone/contextResumeMock';
+import { scheduledBeats } from '../../test/helpers/transport/scheduledBeats';
+import { transportBpmMock } from '../../test/helpers/transport/transportBpmMock';
+import { transportMock } from '../../test/helpers/transport/transportMock';
 import { metronomeService } from '../audio/services/Metronome';
 
-const transportMock = getTransport();
+const samplerRegistry = vi.hoisted((): { instances: ToneSamplerDouble[] } => ({ instances: [] }));
 const transportStartMock = vi.mocked(transportMock.start);
 
 vi.mock('tone', async () => {
-	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
-		import('../../test/helpers/sampler'),
-		import('../../test/helpers/transport'),
-		import('../../test/helpers/tone/toneMock'),
+	const [samplerDoubles, toneMocks, transportMocks] = await Promise.all([
+		import('../../test/helpers/sampler/ToneSamplerDouble'),
+		import('../../test/helpers/tone/contextMock'),
+		import('../../test/helpers/transport/transportMock'),
 	]);
-	const transportMock = transportMocks.createToneTransportMock();
+
+	class RecordingSamplerDouble extends samplerDoubles.ToneSamplerDouble {
+		constructor(...args: ConstructorParameters<typeof samplerDoubles.ToneSamplerDouble>) {
+			super(...args);
+			samplerRegistry.instances.push(this);
+		}
+	}
 
 	return {
-		...toneMocks,
-		Sampler: samplerMocks.ToneSamplerDouble,
-		getTransport: () => transportMock,
+		context: toneMocks.contextMock,
+		Sampler: RecordingSamplerDouble,
+		getTransport: () => transportMocks.transportMock,
 	};
 });
 
@@ -61,7 +68,7 @@ async function flushAsync(): Promise<void> {
 }
 
 function findSamplerBySource(source: string) {
-	const sampler = toneSamplerMockInstances.find(candidate => candidate.sampleMap.C4 === source);
+	const sampler = samplerRegistry.instances.find(candidate => candidate.sampleMap.C4 === source);
 	if (sampler === undefined) {
 		throw new Error(`Expected a sampler loaded with ${source}.`);
 	}

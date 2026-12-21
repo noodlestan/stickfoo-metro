@@ -1,19 +1,18 @@
-import { getTransport } from 'tone';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { scheduledBeats, transportBpmMock } from '../../../../test/helpers/transport';
+import { scheduledBeats } from '../../../../test/helpers/transport/scheduledBeats';
+import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
+import { transportMock } from '../../../../test/helpers/transport/transportMock';
 
 import { createTransportService } from './index';
 
-const transportMock = getTransport();
 const transportClearMock = vi.mocked(transportMock.clear);
 const transportScheduleRepeatMock = vi.mocked(transportMock.scheduleRepeat);
 const transportStartMock = vi.mocked(transportMock.start);
 const transportStopMock = vi.mocked(transportMock.stop);
 
 vi.mock('tone', async () => {
-	const { createToneTransportMock } = await import('../../../../test/helpers/transport');
-	const transportMock = createToneTransportMock();
+	const { transportMock } = await import('../../../../test/helpers/transport/transportMock');
 
 	return { getTransport: () => transportMock };
 });

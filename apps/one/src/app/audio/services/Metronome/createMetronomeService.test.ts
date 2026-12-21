@@ -1,9 +1,11 @@
-import { getTransport } from 'tone';
+import type { Sampler } from 'tone';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { toneSamplerMockInstances } from '../../../../test/helpers/sampler';
-import { contextResumeMock } from '../../../../test/helpers/tone/toneMock';
-import { scheduledBeats, transportBpmMock } from '../../../../test/helpers/transport';
+import { ToneSamplerDouble } from '../../../../test/helpers/sampler/ToneSamplerDouble';
+import { contextResumeMock } from '../../../../test/helpers/tone/contextResumeMock';
+import { scheduledBeats } from '../../../../test/helpers/transport/scheduledBeats';
+import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
+import { transportMock } from '../../../../test/helpers/transport/transportMock';
 import { MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT, createSamplerService } from '../Sampler';
 import { createSignatureService } from '../Signature';
 import { createTempoService } from '../Tempo';
@@ -12,30 +14,41 @@ import { createTransportService } from '../Transport';
 
 import { createMetronomeService } from './index';
 
-const transportMock = getTransport();
+const samplerMocks: ToneSamplerDouble[] = [];
+
+class RecordingSamplerDouble extends ToneSamplerDouble {
+	constructor(sampleMap: Record<string, string | AudioBuffer>, options: { onload: () => void }) {
+		super(sampleMap, options);
+		samplerMocks.push(this);
+	}
+}
+
+function createSamplerServiceDouble() {
+	return createSamplerService({ Sampler: RecordingSamplerDouble as unknown as typeof Sampler });
+}
+
 const transportClearMock = vi.mocked(transportMock.clear);
 const transportScheduleRepeatMock = vi.mocked(transportMock.scheduleRepeat);
 const transportStartMock = vi.mocked(transportMock.start);
 const transportStopMock = vi.mocked(transportMock.stop);
 
 vi.mock('tone', async () => {
-	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
-		import('../../../../test/helpers/sampler'),
-		import('../../../../test/helpers/transport'),
-		import('../../../../test/helpers/tone/toneMock'),
+	const [samplerDoubles, toneMocks, transportMocks] = await Promise.all([
+		import('../../../../test/helpers/sampler/ToneSamplerDouble'),
+		import('../../../../test/helpers/tone/contextMock'),
+		import('../../../../test/helpers/transport/transportMock'),
 	]);
-	const transportMock = transportMocks.createToneTransportMock();
 
 	return {
-		...toneMocks,
-		Sampler: samplerMocks.ToneSamplerDouble,
-		getTransport: () => transportMock,
+		context: toneMocks.contextMock,
+		Sampler: samplerDoubles.ToneSamplerDouble,
+		getTransport: () => transportMocks.transportMock,
 	};
 });
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	toneSamplerMockInstances.length = 0;
+	samplerMocks.length = 0;
 	scheduledBeats.length = 0;
 	transportBpmMock.value = 120;
 });
@@ -45,7 +58,7 @@ it('WHEN the service is created it is stopped at beat one', () => {
 		toneService: createToneService(),
 		tempoService: createTempoService(),
 		signatureService: createSignatureService(),
-		samplerService: createSamplerService(),
+		samplerService: createSamplerServiceDouble(),
 		transportService: createTransportService(),
 	});
 
@@ -60,7 +73,7 @@ it('WHEN playback starts it unlocks Tone and starts the established transport', 
 		toneService: createToneService(),
 		tempoService: createTempoService(),
 		signatureService: createSignatureService(),
-		samplerService: createSamplerService(),
+		samplerService: createSamplerServiceDouble(),
 		transportService: createTransportService(),
 	});
 
@@ -81,7 +94,7 @@ it('WHEN playback starts with a custom tempo it applies that BPM to the transpor
 		toneService: createToneService(),
 		tempoService,
 		signatureService: createSignatureService(),
-		samplerService: createSamplerService(),
+		samplerService: createSamplerServiceDouble(),
 		transportService: createTransportService(),
 	});
 
@@ -101,7 +114,7 @@ it('WHEN playback is stopped during Tone startup it does not schedule or start t
 		toneService: createToneService(),
 		tempoService: createTempoService(),
 		signatureService: createSignatureService(),
-		samplerService: createSamplerService(),
+		samplerService: createSamplerServiceDouble(),
 		transportService: createTransportService(),
 	});
 
@@ -123,7 +136,7 @@ it('WHEN playback is stopped during Tone startup it does not schedule or start t
 });
 
 it('WHEN scheduled beats arrive it selects samples, forwards audio time, and updates the beat', async () => {
-	const samplerService = createSamplerService();
+	const samplerService = createSamplerServiceDouble();
 	const signatureService = createSignatureService();
 	signatureService.setNum(2);
 	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
@@ -138,8 +151,8 @@ it('WHEN scheduled beats arrive it selects samples, forwards audio time, and upd
 	});
 	await metronomeService.start();
 
-	const ordinarySampler = toneSamplerMockInstances[0];
-	const measureStartSampler = toneSamplerMockInstances[1];
+	const ordinarySampler = samplerMocks[0];
+	const measureStartSampler = samplerMocks[1];
 	const scheduledBeat = scheduledBeats[0];
 	if (
 		ordinarySampler === undefined ||
@@ -176,7 +189,7 @@ it('WHEN playback stops it unschedules, stops the transport, and resets to beat 
 		toneService: createToneService(),
 		tempoService: createTempoService(),
 		signatureService,
-		samplerService: createSamplerService(),
+		samplerService: createSamplerServiceDouble(),
 		transportService: createTransportService(),
 	});
 	await metronomeService.start();

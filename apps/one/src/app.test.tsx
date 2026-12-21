@@ -7,17 +7,16 @@ import { installDialogMethodsStub } from './test/helpers/browser/installDialogMe
 import { installMatchMediaStub } from './test/helpers/browser/installMatchMediaStub';
 
 vi.mock('tone', async () => {
-	const [samplerMocks, transportMocks, toneMocks] = await Promise.all([
-		import('./test/helpers/sampler'),
-		import('./test/helpers/transport'),
-		import('./test/helpers/tone/toneMock'),
+	const [samplerMocks, toneMocks, transportMocks] = await Promise.all([
+		import('./test/helpers/sampler/ToneSamplerDouble'),
+		import('./test/helpers/tone/contextMock'),
+		import('./test/helpers/transport/transportMock'),
 	]);
-	const transportMock = transportMocks.createToneTransportMock();
 
 	return {
-		...toneMocks,
+		context: toneMocks.contextMock,
 		Sampler: samplerMocks.ToneSamplerDouble,
-		getTransport: () => transportMock,
+		getTransport: () => transportMocks.transportMock,
 	};
 });
 

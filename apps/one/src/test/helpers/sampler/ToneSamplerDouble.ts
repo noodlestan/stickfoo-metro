@@ -2,8 +2,6 @@ type ToneSamplerMockOptions = {
 	onload: () => void;
 };
 
-export const toneSamplerMockInstances: ToneSamplerDouble[] = [];
-
 /** @mocks Sampler from `tone` */
 export class ToneSamplerDouble {
 	readonly sampleMap: Record<string, string | AudioBuffer>;
@@ -19,7 +17,6 @@ export class ToneSamplerDouble {
 	constructor(sampleMap: Record<string, string | AudioBuffer>, options: ToneSamplerMockOptions) {
 		this.sampleMap = sampleMap;
 		this.options = options;
-		toneSamplerMockInstances.push(this);
 	}
 
 	toDestination(): this {
