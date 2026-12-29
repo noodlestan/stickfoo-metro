@@ -20,7 +20,7 @@
       "type": "planning",
       "repository": "noodlestan/stickfoo-project",
       "url": "https://github.com/noodlestan/stickfoo-project.git",
-      "directory": "metro/apps/one",
+      "directory": "plan/metro/apps/one",
       "roles": [
         "primary"
       ]
