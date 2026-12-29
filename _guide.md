@@ -34,7 +34,6 @@ Read the installed convention indexes listed below and follow them when planning
 
 The following conventions apply to all packages in this repository:
 
-- `./node_modules/@noodlestan/conventions-project-repository/art/index.md` — Project Repository conventions.
 - `./node_modules/@noodlestan/conventions-repository/art/index.md` — Repository conventions.
 - `./node_modules/@noodlestan/conventions-npm-manifest/art/index.md` — NPM Manifest conventions.
 - `./node_modules/@noodlestan/conventions-package/art/index.md` — Package conventions.
@@ -44,6 +43,8 @@ The following conventions apply to all packages in this repository:
 - `./node_modules/@noodlestan/conventions-solidjs/art/index.md` — SolidJS conventions.
 - `./node_modules/@noodlestan/conventions-jsx/art/index.md` — JSX conventions.
 - `./node_modules/@noodlestan/conventions-scss/art/index.md` — SCSS conventions.
+
+In case of ambiguity or conflict applying conventions, follow links from the convention indexes to extended convention files and read the examples there for what to follow and what to avoid.
 
 ## Operating Instructions
 
