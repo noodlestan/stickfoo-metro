@@ -16,7 +16,8 @@ export const SettingsDialog: Component<SettingsDialogProps> = props => {
 
 	return (
 		<Show when={props.show}>
-			<ModalDialog labelled size="s" focusable onDiscard={handleDiscard}>
+			{/* onClose syncs parent state for ESC/backdrop dismissals, which bypass onDiscard. */}
+			<ModalDialog labelled size="s" focusable onDiscard={handleDiscard} onClose={props.onClose}>
 				{childrenProps => (
 					<Flex padding="m" direction="column" gap="l">
 						<Display level={2} {...childrenProps.dialog.$label}>
