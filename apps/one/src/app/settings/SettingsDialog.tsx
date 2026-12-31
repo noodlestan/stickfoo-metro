@@ -1,5 +1,5 @@
 import type { ModalContext } from '@no-comply/solid-contexts';
-import { Button, Display, ModalDialog } from '@no-comply/standard-ui';
+import { Button, Display, Flex, ModalDialog } from '@no-comply/standard-ui';
 import { type Component, Show } from 'solid-js';
 
 import { SettingsForm } from './SettingsForm';
@@ -18,7 +18,7 @@ export const SettingsDialog: Component<SettingsDialogProps> = props => {
 		<Show when={props.show}>
 			<ModalDialog labelled size="s" focusable onDiscard={handleDiscard}>
 				{childrenProps => (
-					<>
+					<Flex padding="m" direction="column" gap="l">
 						<Display level={2} {...childrenProps.dialog.$label}>
 							Settings
 						</Display>
@@ -26,7 +26,7 @@ export const SettingsDialog: Component<SettingsDialogProps> = props => {
 						<Button variant="secondary" onPress={() => handleDiscard(childrenProps.dialog.context)}>
 							Close
 						</Button>
-					</>
+					</Flex>
 				)}
 			</ModalDialog>
 		</Show>

@@ -1,4 +1,4 @@
-import { Field, NumberInput, Select } from '@no-comply/standard-ui';
+import { Field, Flex, NumberInput, Select } from '@no-comply/standard-ui';
 import { type Component, For } from 'solid-js';
 
 import {
@@ -36,42 +36,50 @@ export const SettingsForm: Component = () => {
 	}
 
 	return (
-		<>
-			<Field label="Tempo (BPM)">
-				{({ field }) => (
-					<NumberInput
-						{...field.$input}
-						value={String(tempoService.bpm())}
-						min={MIN_BPM}
-						max={MAX_BPM}
-						step={1}
-						onValueChange={handleBpmChange}
-					/>
-				)}
-			</Field>
-			<Field label="Beats per measure">
-				{({ field }) => (
-					<NumberInput
-						{...field.$input}
-						value={String(signatureService.num())}
-						min={1}
-						max={12}
-						step={1}
-						onValueChange={handleNumChange}
-					/>
-				)}
-			</Field>
-			<Field label="Beat unit">
-				{({ field }) => (
-					<Select
-						id={field.$input.id}
-						value={String(signatureService.div())}
-						onValueChange={handleDivChange}
-					>
-						<For each={SUPPORTED_SIG_DIVS}>{div => <option value={String(div)}>{div}</option>}</For>
-					</Select>
-				)}
-			</Field>
-		</>
+		<Flex direction="column" gap="m">
+			<Flex gap="s">
+				<Field label="Tempo (BPM)">
+					{({ field }) => (
+						<NumberInput
+							{...field.$input}
+							value={String(tempoService.bpm())}
+							min={MIN_BPM}
+							max={MAX_BPM}
+							step={1}
+							onValueChange={handleBpmChange}
+						/>
+					)}
+				</Field>
+			</Flex>
+			<Flex gap="s">
+				<Field label="Beats per measure">
+					{({ field }) => (
+						<NumberInput
+							{...field.$input}
+							value={String(signatureService.num())}
+							min={1}
+							max={12}
+							step={1}
+							onValueChange={handleNumChange}
+						/>
+					)}
+				</Field>
+			</Flex>
+			<Flex gap="s">
+				<Field label="Beat unit">
+					{({ field }) => (
+						<Select
+							id={field.$input.id}
+							value={String(signatureService.div())}
+							onValueChange={handleDivChange}
+						>
+							<For each={SUPPORTED_SIG_DIVS}>
+								{div => <option value={String(div)}>{div}</option>}
+							</For>
+						</Select>
+					)}
+				</Field>
+			</Flex>
+		</Flex>
 	);
 };
