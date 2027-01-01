@@ -21,6 +21,11 @@ The MVP has three inputs, edited in the Settings dialog (`apps/one/src/app/setti
 - Stop halts playback: the transport pauses and rewinds to the loop start, so the current beat resets to 1. There is no separate pause control.
 - A polite live region announces `Playing` or `Stopped`, and the text `Beat X of Y` shows the current beat within the measure. The beat count comes from the sounding signature; the current beat comes from the transport time.
 
+## Samples
+
+- Beat 1 is the measure start: it plays the measure-start sample `click.wav` at full velocity, replacing the ordinary beat sample. Every other beat plays `wood.mp3` — at full velocity on accented beats and at half velocity otherwise.
+- Sample readiness is exposed but not enforced: the sampler reports `isReady` as false until its samples finish loading (`onload`), and the metronome re-exports that signal, but neither starting playback nor the beat tick checks it. There is no fallback to the ordinary sample before loading finishes — a beat-1 tick before `click.wav` has loaded still triggers the beat-one sample rather than `wood.mp3`.
+
 ## Flash Visualisation
 
 The MVP full-screen beat visualisation is named `Flash` (`apps/one/src/app/flash/Flash.tsx`) and is divided into the beats in the measure by `BeatSpaces` (`apps/one/src/app/flash/BeatSpaces.tsx`): one space per beat, each carrying a `data-state` of `is-current`, `is-previous`, or `is-upcoming` and the beat number centred in its space.
