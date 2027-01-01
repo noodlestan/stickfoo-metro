@@ -1,6 +1,6 @@
 # ADR: Metro One Tone.js Playback Services
 
-**Status:** Accepted
+**Status:** Accepted — scheduling paragraphs superseded by the [musical service layer ADR](musical-service-layer.md) (timeline scheduler, computed loop, div-aware playback); service-boundary rationale remains in force.
 
 ## Source Roots
 

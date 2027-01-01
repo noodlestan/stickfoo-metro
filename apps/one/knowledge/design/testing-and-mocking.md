@@ -1,0 +1,36 @@
+# Design: Testing and Mocking the Musical Service Layer
+
+**Purpose:** Describe how the musical service layer is tested, what the Tone doubles do and do not model, and which behaviours only browser listening can verify.
+
+## Test Shape
+
+- **Pure unit tests** for the math: time conversions round-trip (div 2/4/8/16, fractional sixteenths), `next*`/`addBeats`/`addInterval` semantics at odd signatures, `getBeatsFromSignature`, Timeline generation (pre-roll, carry-forward, fallback, post-roll, `getLoopWindow`), and `getMetronomeNotes` accents.
+- **Service tests** with the real factories composed over doubles (Transport scheduler/window firing, loop behaviour, tempo sync, signature sync boundaries, Metronome step playback, Song/SongParts/Signature stores).
+- **Screen/app tests** driving the real service graph over the transport double: Flash follows transport time, stopped edits show immediately with no flash-back on Start, playing edits apply at loop wrap, settings open/close and navigation.
+- Verification command, from `$APP`: `npm run ci` (Prettier check, ESLint, `tsc --noEmit`, build, full Vitest suite with coverage; no coverage thresholds configured).
+
+## The Transport Double
+
+`$APP/src/test/helpers/transport/` provides:
+
+- `transportMock` — a structural stand-in for Tone's Transport: mutable `position` string, `loop`/`loopStart`/`loopEnd`/`timeSignature` fields, `bpm` backed by `transportBpmMock`, `on`/`off` handler capture (`transportHandlers`), and `scheduleRepeat` capture (`scheduledRepeats`). `getTicksAtTime` derives ticks from the mocked `position` (scaled by `PPQ` 192), unless `transportTicksMock.value` is set, in which case it returns that fixed tick count. `getDraw` executes scheduled callbacks immediately.
+- `ToneSamplerDouble` — records `triggerAttackRelease` note, duration, scheduled time, and velocity, with a controllable `onload`.
+
+Tests drive time by setting `transportMock.position` (and/or `transportTicksMock`) and invoking captured repeat/`loopStart` callbacks with Tone-style arguments.
+
+## Contract Pins Worth Keeping
+
+These tests encode real Tone contracts that production code depends on; keep them when changing doubles:
+
+- `loopStart` handlers are invoked as `handler(contextSeconds, transportSeconds)` — the first argument drives derivation, never the second.
+- Tick callbacks receive scheduled seconds; step audio times are asserted exact (window firing, lag catch-up, div 2/8/16 step counts).
+- Creating the Transport sets `timeSignature` to 1 before rewriting position.
+- Stopped signature edits reapply the loop window on `start()` (`loopEnd` string assertions); playing edits apply at wrap.
+- The downbeat fires exactly once per bar across consecutive wraps.
+
+## Known Fidelity Limits
+
+- The double's `getTicksAtTime` ignores its argument by default and derives from mutable `position` state, so scheduler tests set position then invoke callbacks with unrelated times. This masked two real-Tone defects (wrong `loopStart` argument domain; stale loop window) that only browser listening exposed. Prefer setting `transportTicksMock` and passing realistic callback arguments in new timing tests.
+- The `Draw` double executes immediately, so Flash anticipation cannot be observed in tests; it is pinned only by the production `Draw.schedule` call and verified by eye/ear.
+- jsdom has no `AudioContext`; the `tone` module is always mocked in unit tests. Tests establish scheduling and state behaviour — they do **not** verify audible output, sample audibility under retriggering, or real loop seamlessness.
+- Browser listening remains the verification for: click placement vs Flash at high BPM, sub-quarter evenness at div 8/16, loop seamlessness over many wraps, and tempo-change robustness. Record the outcome in the plan/report that prompted the change.

@@ -32,9 +32,9 @@ The Phase 1 route and provider structure is separate from the playback service l
 
 The playback services are under `$APP/src/app/audio/services/`. The `$APP` and `$METRO` roots are defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
-The module-level `metronomeService` is composed from the Tone, Signature, Sampler, and Transport services. Its start lifecycle awaits Tone context startup, registers a quarter-note repeat with the Transport service, then starts the transport. For each scheduled callback, the metronome passes the scheduled time and current beat to the Sampler service, advances the beat using the signature numerator, and wraps back to beat one. The Sampler selects the measure-start sample for beat one when ready and otherwise uses the ordinary sample.
+The module-level `metronomeService` is a consumer of the ported musical service layer: it subscribes to the Transport scheduler at signature-beat intervals and plays accent-pattern notes from its own sampler instance. Playback runs on a computed Timeline loop (one-bar groove by default); the beat unit scales both beat spacing and loop duration, tempo changes apply live, and signature changes apply at the next loop while playing (immediately when stopped). See the [musical service layer design](musical-service-layer.md) and the [musical service layer ADR](../adr/musical-service-layer.md); the earlier [Tone.js playback architecture ADR](../adr/tonejs.md) scheduling paragraphs are superseded by them.
 
-Stopping clears the scheduled transport event, stops the transport, and resets the current beat to one. The Tempo service's BPM value is currently independent of `Tone.Transport.bpm`; the Signature denominator is also not used to change the quarter-note transport schedule. The [Tone.js playback architecture ADR](../adr/tonejs.md) records the decision, boundaries, and test evidence.
+Stopping pauses the transport and rewinds to the loop start, so the current beat resets to one.
 
 ## Phase 1 Verification
 
