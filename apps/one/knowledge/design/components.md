@@ -24,11 +24,27 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 ## VisualizationScreen
 
-**Responsibility:** Render the default `/` screen, the prototype Visualization content boundary, navigation to About, and the Settings overlay owner state.
+**Responsibility:** Render the default `/` screen as the `Flash` stage, derive the displayed beat count and current beat, own the Settings overlay visibility state and start/stop controls, and navigate to About.
 
 **Location:** `apps/one/src/app/screens/VisualizationScreen.tsx`
 
-**Relationships:** Uses `SettingsTrigger` and `SettingsDialog`; navigates to `/about`. The local visibility signal controls only whether the dialog is shown.
+**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot and the controls fragment as the `controls` slot of `Flash`. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `transportService.time()` (beat 1 in pre-roll, otherwise `time.beat + 1` capped at the beat count), shows `Beat X of Y` and the polite `Playing`/`Stopped` live region, disables Start while playing and Stop while stopped, and shows a `Failed to start metronome.` alert when `metronomeService.start()` rejects. It uses `SettingsTrigger` and `SettingsDialog`, and navigates to `/about`.
+
+## Flash
+
+**Responsibility:** Provide the full-screen stage layout for the default screen: a beat-spaces section above a controls section.
+
+**Location:** `apps/one/src/app/flash/Flash.tsx` (styles in `apps/one/src/app/flash/Flash.module.scss`)
+
+**Relationships:** Renders as a `Surface` (`tag="main"`, `aria-label="Visualization"`, `variant="stage"`, stretched to height). It places the `beatSpaces` slot in a section labelled `Beat spaces` and the `controls` slot in a section labelled `Controls`; `VisualizationScreen` supplies both.
+
+## BeatSpaces
+
+**Responsibility:** Render one space per beat in the measure, showing the beat number and its current, previous, or upcoming state.
+
+**Location:** `apps/one/src/app/flash/BeatSpaces.tsx` (styles in `apps/one/src/app/flash/BeatSpaces.module.scss`)
+
+**Relationships:** A props-only component taking `beatsPerMeasure` and an optional `currentBeat` (defaulting to 1). It renders an ordered list (`aria-label="Beats"`) whose items carry `data-state` (`is-current`, `is-previous`, or `is-upcoming`, from `getBeatState`) and the `--beats` custom property used to size the numbers. In the styles, the current space is white, previous beats are gray, upcoming beats are black, and every number is centred in red bold type.
 
 ## SettingsTrigger
 
@@ -40,11 +56,19 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 ## SettingsDialog
 
-**Responsibility:** Render the Settings modal shell, placeholder content, and close action.
+**Responsibility:** Render the Settings modal shell hosting the live settings form, and the Close action.
 
 **Location:** `apps/one/src/app/settings/SettingsDialog.tsx`
 
-**Relationships:** Receives visibility and close-handler props from `VisualizationScreen`. It uses `deferDetachedDialogShow` as a temporary workaround for the installed Standard UI dialog behavior; the helper is pending an upstream fix.
+**Relationships:** Receives visibility and close-handler props from `VisualizationScreen`. It renders `SettingsForm` inside the modal and passes `props.onClose` as the modal's `onClose` so parent state stays in sync for ESC and backdrop dismissals, which bypass the discard path. It uses `deferDetachedDialogShow` as a temporary workaround for the installed Standard UI dialog behavior; the helper is pending an upstream fix.
+
+## SettingsForm
+
+**Responsibility:** Edit tempo and the configured time signature, applying tempo live and signature immediately when stopped or at the next loop while playing.
+
+**Location:** `apps/one/src/app/settings/SettingsForm.tsx`
+
+**Relationships:** Tempo is bound to `tempoService.bpm()` (30–260 BPM) and writes through `tempoService.setBpm`. Numerator (1–12) and beat-unit (2, 4, 8, 16) edits update the configured signature via `songService.updatePartSignature` for the default song part, and also push the sounding store (`signatureService.setSignature`) immediately when the transport is not playing; while playing, the sounding signature syncs at the next loop. See the [musical service layer design](musical-service-layer.md) for the configured-versus-sounding boundary.
 
 ## AboutScreen
 
@@ -56,11 +80,11 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 ## Test Helpers
 
-**Responsibility:** Keep browser API doubles separate from application tests.
+**Responsibility:** Keep browser, Tone, sampler, and transport doubles separate from application tests.
 
-**Location:** `apps/one/src/test/helpers/browser/`
+**Location:** `$APP/src/test/helpers/`
 
-**Ownership:** `installDialogMethodsStub.ts` supplies and restores the dialog method doubles used by browser-render tests in jsdom. `installMatchMediaStub.ts` supplies and restores the `matchMedia` double. The consolidated Phase 1 screen and interaction tests are in `apps/one/src/app.test.tsx`; coverage excludes the helper directory.
+**Ownership:** Under `browser/`, `installDialogMethodsStub.ts` supplies and restores the dialog method doubles used by browser-render tests in jsdom, and `installMatchMediaStub.ts` supplies and restores the `matchMedia` double. Under `tone/`, `contextMock.ts` and `contextResumeMock.ts` double the Tone context and its resume. Under `sampler/`, `ToneSamplerDouble.ts` records sample maps, options, `triggerAttackRelease` calls, and disposal. Under `transport/`, `transportMock.ts` doubles the Tone Transport (including `transportHandlers` handler capture for `on`/`off`, `transportTicksMock`, and the immediate-executing Draw double `drawMock`/`getDrawMock`), `scheduledRepeats.ts` collects the `{ callback, interval }` repeats scheduled through the transport double, and `transportBpmMock.ts` doubles the transport BPM value. Coverage excludes the helper directory.
 
 ## ToneService
 
@@ -68,7 +92,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Tone/`
 
-**Relationships:** `metronomeService` awaits this service before scheduling playback. `AudioProof` also calls the exported `toneService` before starting its oscillator.
+**Relationships:** `metronomeService` awaits this service before starting the transport.
 
 ## TempoService
 
@@ -76,46 +100,38 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Tempo/`
 
-**Relationships:** Exported as a standalone service. It is not injected into the metronome and does not update `Tone.Transport.bpm`.
+**Relationships:** Exported as a standalone service and never writes to Tone directly. The Transport service injects it and syncs it to `transport.bpm.value` with a Solid effect, so BPM changes apply live during playback without a restart.
 
 ## SignatureService
 
-**Responsibility:** Expose reactive numerator and denominator values, defaulting to 4/4, and reject unsupported updates. Supported numerators are 1–12; supported denominators are 2, 4, 8, and 16.
+**Responsibility:** Own the sounding signature store: expose reactive numerator and denominator values, defaulting to 4/4, reject unsupported updates through validated `setNum`/`setDiv`/`setSignature`, and derive the signature track from the Song arrangement (`createSignatureTrack`). Supported numerators are 1–12; supported denominators are 2, 4, 8, and 16.
 
 **Location:** `$APP/src/app/audio/services/Signature/`
 
-**Relationships:** `metronomeService` reads the numerator to wrap its beat count. The current transport schedule does not use the denominator.
+**Relationships:** This is the sounding signature: Transport pushes it at sync boundaries (`start()`, `jumpToTime`, measure entry, and `loopStart`), and audio and display read it. `metronomeService` reads both values — the numerator for its accent patterns and the denominator for its note duration (`${div}n`) — and the denominator drives scheduling through the Timeline's quarter conversion, so it changes beat spacing and loop duration. `VisualizationScreen` derives its beat count from `num()`.
 
 ## TransportService
 
-**Responsibility:** Adapt Tone.Transport start and stop operations, register a repeating quarter-note callback, and clear a scheduled event by its returned id.
+**Responsibility:** Own the Tone transport, the schedule registry and scheduler, the sounding timeline snapshot, loop-window application, the tempo sync effect, sounding-signature sync, and the Draw-deferred UI time. It sets `timeSignature = 1` so position and loop strings read in cumulative quarters.
 
-**Location:** `$APP/src/app/audio/services/Transport/`
+**Location:** `$APP/src/app/audio/services/Transport/` (composition in `$APP/src/app/audio/services/Transport/index.ts`)
 
-**Relationships:** `metronomeService` registers its beat callback and controls the transport lifecycle. The service does not connect the Tempo service's BPM state to Tone.Transport.
+**Relationships:** Consumers subscribe declaratively with `createTransportSchedule` (the Metronome subscribes at `beat` intervals while on); the scheduler itself runs on `4n` event and `32n` UI Tone repeats. A Solid effect syncs `tempoService.bpm()` to `transport.bpm.value`, so tempo applies live. `metronomeService` starts and stops playback through it; stopping pauses Tone and rewinds to the loop start (`TRANSPORT_START`). See the [musical service layer design](musical-service-layer.md) for the scheduler and loop model.
 
 ## SamplerService
 
-**Responsibility:** Load ordinary and measure-start sample slots, expose readiness, dispose a replaced sampler, and trigger the selected sample at the provided scheduled time.
+**Responsibility:** Expose the `createSampler({ map })` factory, which builds a Tone `Sampler` routed to the destination for a note-to-sample map and returns a per-consumer `{ isReady, sampler }` instance (`isReady` flips when the samples finish loading).
 
 **Location:** `$APP/src/app/audio/services/Sampler/`
 
-**Relationships:** `metronomeService` requests a sample for each scheduled beat. The measure-start slot is selected for beat one when ready; otherwise the ordinary slot is used.
+**Relationships:** The Metronome owns its own instance, created through `createSampler` with its C1/C2 map (`/audio/metronome/click.wav` and `/audio/metronome/wood.mp3`), and triggers it for each scheduled beat.
 
 ## MetronomeService
 
-**Responsibility:** Coordinate Tone readiness, transport scheduling, sample triggering, playback state, and beat-one reset.
+**Responsibility:** Play accent-pattern metronome notes from its own sampler instance as a consumer of the Transport scheduler, and expose derived playback state.
 
 **Location:** `$APP/src/app/audio/services/Metronome/`
 
-**Relationships:** Its exported singleton is composed from the Tone, Signature, Sampler, and Transport services. On start it awaits Tone readiness, schedules a quarter-note callback, and starts the transport. On stop it invalidates a pending start, clears its scheduled event, stops the transport, and resets the beat to one.
-
-## AudioProof
-
-**Responsibility:** Provide a separate proof control that resumes Tone and starts a short 440 Hz sine oscillator.
-
-**Location:** `$APP/src/app/audio/AudioProof.tsx`
-
-**Relationships:** `VisualizationScreen` renders this control. It uses `toneService` but does not invoke `metronomeService`.
+**Relationships:** Its exported singleton is composed in `index.ts` from the Tone, Signature, Sampler, and Transport services. It subscribes to the transport schedule at `beat` intervals while on, reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` is derived from `transportService.time()` (beat 1 in pre-roll, otherwise `beat + 1`). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one).
 
 The [Tone.js playback architecture ADR](../adr/tonejs.md) records the service decision and test evidence. The [application and playback overview](overview.md) describes the lifecycle in context.

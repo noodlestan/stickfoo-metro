@@ -22,11 +22,13 @@ The router must remain outside `AppServicesProvider`: the service provider reads
 
 ## Routes and Screens
 
-`apps/one/src/app/navigation/Routes.tsx` declares `/` as the default `VisualizationScreen` route and `/about` as the `AboutScreen` route. The About screen returns to `/`, which renders Visualization. These are the implemented Phase 1 screen boundaries.
+`apps/one/src/app/navigation/Routes.tsx` declares `/` as the default `VisualizationScreen` route and `/about` as the `AboutScreen` route. The About screen returns to `/`, which renders Visualization.
 
-The Settings overlay is opened from Visualization and starts closed. `VisualizationScreen` owns its visibility with local SolidJS signal state; `SettingsTrigger` exposes the trigger and expanded state, while `SettingsDialog` owns the dialog content and close action. Opening and closing the overlay leaves the Visualization route in place.
+`VisualizationScreen` (`apps/one/src/app/screens/VisualizationScreen.tsx`) renders the `Flash` stage as the default screen: `BeatSpaces` in the beat-spaces section and the controls in the controls section. The controls show the `Beat X of Y` text, a polite live region announcing `Playing` or `Stopped`, Start and Stop buttons (Start is disabled while playing; Stop is disabled while stopped), an About button, and the Settings trigger and dialog. The beat count comes from the sounding signature (`signatureService.num()`) and the current beat from `transportService.time()`.
 
-The Phase 1 route and provider structure is separate from the playback service layer. `AudioProof` is a separate control that starts Tone and a short oscillator; it does not invoke `metronomeService`. See the [Tone.js playback architecture ADR](../adr/tonejs.md) and [playback service inventory](components.md) for the implemented service boundaries.
+The Settings overlay is opened from Visualization and starts closed. `VisualizationScreen` owns its visibility with local SolidJS signal state; `SettingsTrigger` exposes the trigger (`aria-haspopup="dialog"`) and expanded state, while `SettingsDialog` hosts the live `SettingsForm` and the Close action. Its `onClose` syncs the parent visibility state for ESC and backdrop dismissals. Opening and closing the overlay leaves the Visualization route in place.
+
+The route and provider structure is separate from the playback service layer. See the [musical service layer design](musical-service-layer.md), the [musical service layer ADR](../adr/musical-service-layer.md), and the [playback service inventory](components.md) for the implemented service boundaries; the [Tone.js playback architecture ADR](../adr/tonejs.md) scheduling paragraphs are superseded by them.
 
 ## Playback Services
 

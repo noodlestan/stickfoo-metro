@@ -1,26 +1,35 @@
 # Design: UX MVP
 
-**Purpose:** Define the minimum user experience for the Metro One MVP.
+**Purpose:** Define the minimum user experience for the Metro One MVP, as implemented.
 
 ## Inputs
 
-The MVP has three inputs:
+The MVP has three inputs, edited in the Settings dialog (`apps/one/src/app/settings/SettingsForm.tsx`):
 
-- Time-signature top number: integer `1–12`.
-- Time-signature bottom number: `2`, `4`, `8`, or `16`.
-- Tempo in BPM.
+- Tempo in BPM: a number input from 30 to 260, step 1, defaulting to 100. The tempo service clamps updates to 30–260 BPM rounded to two decimal places.
+- Beats per measure (time-signature top number): a number input from 1 to 12; only integer values in that range are applied.
+- Beat unit (time-signature bottom number): a select offering `2`, `4`, `8`, or `16`. The denominator changes beat spacing and loop duration: a signature beat spans `4 / div` quarters, so at equal BPM a denominator of 2 makes beats twice as long as 4, while 8 and 16 halve and quarter them.
 
-## Stop Behaviour
+## Settings Application Timing
 
-Stop halts playback and resets the visualisation to beat 1. Pause is later scope.
+- Tempo applies live: the Transport service syncs the tempo signal to the Tone transport BPM with an effect, so changes take effect during playback without a restart.
+- Signature edits update the configured signature on the default song part. When playback is stopped, the settings form also pushes the sounding signature immediately, so the display and the next start use the new value at once. While playing, the sounding signature — and with it the displayed beat count, beat spacing, and loop duration — applies at the next loop wrap, never mid-measure.
+
+## Start and Stop Behaviour
+
+- Start metronome is disabled while playing; Stop metronome is disabled while stopped. The start handler also no-ops when already playing, awaits Tone readiness before starting the transport, and shows a `Failed to start metronome.` alert if startup rejects.
+- Stop halts playback: the transport pauses and rewinds to the loop start, so the current beat resets to 1. There is no separate pause control.
+- A polite live region announces `Playing` or `Stopped`, and the text `Beat X of Y` shows the current beat within the measure. The beat count comes from the sounding signature; the current beat comes from the transport time.
 
 ## Flash Visualisation
 
-The MVP full-screen beat visualisation is named `Flash` and is divided into the beats in the measure:
+The MVP full-screen beat visualisation is named `Flash` (`apps/one/src/app/flash/Flash.tsx`) and is divided into the beats in the measure by `BeatSpaces` (`apps/one/src/app/flash/BeatSpaces.tsx`): one space per beat, each carrying a `data-state` of `is-current`, `is-previous`, or `is-upcoming` and the beat number centred in its space.
 
-- current beat: white;
-- previous beats: gray;
-- upcoming beats: black;
-- beat number centred in its space, using the largest practical bold red font.
+As implemented in `apps/one/src/app/flash/BeatSpaces.module.scss`:
 
-Colour contrast and accessibility are validated during implementation.
+- current beat (`is-current`): white background;
+- previous beats (`is-previous`): gray background;
+- upcoming beats (`is-upcoming`): black background;
+- beat number: red, bold (font-weight 700), sized with `clamp(1rem, calc(70vmin / var(--beats, 4)), 10rem)` so the numbers scale with the beat count.
+
+The Flash stage labels its sections `Beat spaces` and `Controls`, and the beat list is labelled `Beats`.
