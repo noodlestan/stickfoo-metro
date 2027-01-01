@@ -44,7 +44,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `apps/one/src/app/flash/BeatSpaces.tsx` (styles in `apps/one/src/app/flash/BeatSpaces.module.scss`)
 
-**Relationships:** A props-only component taking `beatsPerMeasure` and an optional `currentBeat` (defaulting to 1). It renders an ordered list (`aria-label="Beats"`) whose items carry `data-state` (`is-current`, `is-previous`, or `is-upcoming`, from `getBeatState`) and the `--beats` custom property used to size the numbers. In the styles, the current space is white, previous beats are gray, upcoming beats are black, and every number is centred in red bold type.
+**Relationships:** A props-only component taking `beatsPerMeasure` and an optional `currentBeat` (defaulting to 1). It renders an ordered list (`aria-label="Beats"`) whose items carry `data-state` (`is-current`, `is-previous`, or `is-upcoming`, from `getBeatState`) and the `--__beats` custom property used to size the numbers. In the styles, the current space is white, previous beats are gray, upcoming beats are black, and every number is centred in red bold type.
 
 ## SettingsTrigger
 

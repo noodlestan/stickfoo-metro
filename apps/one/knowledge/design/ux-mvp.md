@@ -35,6 +35,6 @@ As implemented in `apps/one/src/app/flash/BeatSpaces.module.scss`:
 - current beat (`is-current`): white background;
 - previous beats (`is-previous`): gray background;
 - upcoming beats (`is-upcoming`): black background;
-- beat number: red, bold (font-weight 700), sized with `clamp(1rem, calc(70vmin / var(--beats, 4)), 10rem)` so the numbers scale with the beat count.
+- beat number: red, bold (font-weight 700), sized with `clamp(1rem, calc(70vmin / var(--__beats, 4)), 10rem)` so the numbers scale with the beat count.
 
 The Flash stage labels its sections `Beat spaces` and `Controls`, and the beat list is labelled `Beats`.

@@ -14,7 +14,7 @@ The roots below are relative to `$WORKSPACE`, the workspace root defined in the 
 
 ## Context
 
-Metro One has a Tone.js-based playback service layer with deterministic tests for audio readiness, service state, scheduling, sample selection, and metronome lifecycle. The application also contains an `AudioProof` control, but that control is separate from `metronomeService`.
+Metro One has a Tone.js-based playback service layer with deterministic tests for audio readiness, service state, scheduling, sample selection, and metronome lifecycle.
 
 The Studio sandbox at `$STUDIO_SANDBOX` is a comparison reference, not the authority for Metro One behavior. Its `$STUDIO_SANDBOX/src/audio/services/Transport/Transport.ts` and `$STUDIO_SANDBOX/src/audio/services/Metronome/Metronome.ts` show a timeline-aware transport and metronome.
 
@@ -32,7 +32,6 @@ The current Tempo service stores a bounded, rounded BPM value, but it does not w
 
 - Each service has a focused boundary that can be tested with controlled Tone.js doubles.
 - The service tests establish scheduling and state behavior; they do not verify audible output from a real audio device.
-- `AudioProof` starts Tone and a short oscillator as a separate audio proof; it does not invoke `metronomeService`.
 - Timeline-aware scheduling, seeking, looping, and measure-based note generation in the Studio reference are not Metro One behavior and are not implied by this decision.
 
 See also the [playback service inventory](../design/components.md) and
