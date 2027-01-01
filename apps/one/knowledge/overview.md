@@ -6,7 +6,7 @@
 
 ## Knowledge Homes
 
-- `design/` — Implementation structure and playback scheduling design.
-- `adr/` — Implementation stack, dependency, and Tone.js decisions.
+- `design/` — Implementation structure, components, UX, musical service layer, workarounds and technical debt, and testing.
+- `adr/` — Stack, dependency, Tone.js, musical service layer, and application decisions.
 
-Planning artefacts for this application are maintained in the stickfoo-project repository at metro/apps/one/.
+Planning artefacts for this application are maintained in the stickfoo-project repository at `plan/metro/apps/one/`.

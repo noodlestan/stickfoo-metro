@@ -1,15 +1,22 @@
 # Knowledge: Metro One
 
+## Landing Pages
+
+| Document                   | Purpose                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| [index.md](index.md)       | index of the Metro One knowledge documents                                        |
+| [overview.md](overview.md) | Knowledge landing page: purpose, knowledge homes, and planning-repository pointer |
+
 ## Design Documents
 
-| Document                                                                             | Purpose                                                              |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| [design/ux-mvp.md](design/ux-mvp.md)                                                 | Minimum viable user experience                                       |
-| [design/overview.md](design/overview.md)                                             | Implemented Phase 1 structure and playback scheduling lifecycle      |
-| [design/components.md](design/components.md)                                         | Phase 1 and playback service ownership, locations, and relationships |
-| [design/musical-service-layer.md](design/musical-service-layer.md)                   | Ported timeline/scheduler service layer, boundaries, and consumers   |
-| [design/workarounds-and-technical-debt.md](design/workarounds-and-technical-debt.md) | Tone/Solid workarounds and accepted technical debt                   |
-| [design/testing-and-mocking.md](design/testing-and-mocking.md)                       | Service-layer testing strategy, doubles, and fidelity limits         |
+| Document                                                                             | Purpose                                                                                           |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| [design/ux-mvp.md](design/ux-mvp.md)                                                 | Minimum viable user experience                                                                    |
+| [design/overview.md](design/overview.md)                                             | Completed MVP application structure and playback scheduling lifecycle                             |
+| [design/components.md](design/components.md)                                         | Completed MVP application components and playback service ownership, locations, and relationships |
+| [design/musical-service-layer.md](design/musical-service-layer.md)                   | Ported timeline/scheduler service layer, boundaries, and consumers                                |
+| [design/workarounds-and-technical-debt.md](design/workarounds-and-technical-debt.md) | Tone/Solid workarounds and accepted technical debt                                                |
+| [design/testing-and-mocking.md](design/testing-and-mocking.md)                       | Service-layer testing strategy, doubles, and fidelity limits                                      |
 
 ## Decision Records
 
