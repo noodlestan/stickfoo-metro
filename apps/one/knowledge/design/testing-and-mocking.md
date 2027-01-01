@@ -6,8 +6,8 @@
 
 - **Pure unit tests** for the math: time conversions round-trip (div 2/4/8/16, fractional sixteenths), `next*`/`addBeats`/`addInterval` semantics at odd signatures, `getBeatsFromSignature`, Timeline generation (pre-roll, carry-forward, fallback, post-roll, `getLoopWindow`), and `getMetronomeNotes` accents.
 - **Service tests** with the real factories composed over doubles (Transport scheduler/window firing, loop behaviour, tempo sync, signature sync boundaries, Metronome step playback, Song/SongParts/Signature stores).
-- **Screen/app tests** driving the real service graph over the transport double: Flash follows transport time, stopped edits show immediately with no flash-back on Start, playing edits apply at loop wrap, settings open/close and navigation.
-- Verification command, from `$APP`: `npm run ci` (Prettier check, ESLint, `tsc --noEmit`, build, full Vitest suite with coverage; no coverage thresholds configured).
+- **Screen/app tests** driving the real service graph over the transport double using the **shared drivers under `$APP/src/test/helpers/`** — transport reset/repeat/loop-start/tick/refresh drivers (`src/test/helpers/transport/`), timeline fixtures (`makeMeasureFixture`/`makeTimelineFixture`), the recording-sampler factory (`createRecordingSamplerDoubleClass`), and browser/DOM helpers (`flushAsync`, `renderApplication`, `findLabelledControl`, `findButtonByAccessibleName`, `setInputValue`/`setSelectValue` under `src/test/helpers/browser/`) — while each suite keeps its local `vi.mock('tone')` factory. Repeat lookup is first-match in the Transport/Metronome suites and last-match in the screen suite, and the screen suite's `beforeEach` deliberately does not reset the BPM mock or the singleton's scheduled repeats. The screen suite pins the Settings UI seam: stopped dialog edits (Beats per measure and Beat unit) through Start (no flash-back, new `loopEnd`), a playing dialog edit queued until the `loopStart` wrap, and a dialog tempo edit reaching `transportBpmMock`. Flash follows transport time, stopped edits show immediately with no flash-back on Start, playing edits apply at loop wrap, settings open/close and navigation.
+- Verification command, from `$APP`: `npm run ci` (Prettier check, ESLint, `tsc --noEmit`, build, full Vitest suite with coverage; **no coverage thresholds configured**). The suite currently runs **191 runtime tests across 17 files**. Root `npm run ci` at `$METRO` runs root Prettier plus `turbo run ci` over the sole workspace package `@stickfoo/metro-one`, and the lefthook pre-commit hook runs that same root command.
 
 ## The Transport Double
 
@@ -16,7 +16,16 @@
 - `transportMock` — a structural stand-in for Tone's Transport: mutable `position` string, `loop`/`loopStart`/`loopEnd`/`timeSignature` fields, `bpm` backed by `transportBpmMock`, `on`/`off` handler capture (`transportHandlers`), and `scheduleRepeat` capture (`scheduledRepeats`). `getTicksAtTime` derives ticks from the mocked `position` (scaled by `PPQ` 192), unless `transportTicksMock.value` is set, in which case it returns that fixed tick count. `getDraw` executes scheduled callbacks immediately.
 - `ToneSamplerDouble` — records `triggerAttackRelease` note, duration, scheduled time, and velocity, with a controllable `onload`.
 
-Tests drive time by setting `transportMock.position` (and/or `transportTicksMock`) and invoking captured repeat/`loopStart` callbacks with Tone-style arguments.
+Tests drive time by setting `transportMock.position` (and/or `transportTicksMock`) and invoking captured repeat/`loopStart` callbacks with Tone-style arguments, using the shared helpers `resetTransportMock`, `getRepeatCallback`/`tickAt`/`refreshAt`/`getLoopStartHandler`, the timeline fixtures (`makeMeasureFixture`/`makeTimelineFixture`), and the recording-sampler factory (`createRecordingSamplerDoubleClass`) rather than per-suite local drivers.
+
+Coverage facts, matching `vite.config.ts`:
+
+- `include`: `src/app.tsx`, `src/app/**`, `src/providers/**`.
+- `exclude`: test files (`src/**/*.test.ts`, `src/**/*.test.tsx`), `src/test/**`, and **`src/**/types.ts`** (type-only files, excluded because they previously reported a meaningless `0%`).
+- Executable barrels (`index.ts`) stay **included** even where singleton-composition lines are uncovered (example: `CurrentMeasure/index.ts` line 8) — that uncovered composition is visible by design, not excluded.
+- `src/index.tsx` (entry bootstrap) stays **outside** `include` by design; `App` composition is tested via `app.test.tsx`. All test helpers under `src/test/**` are unmeasured.
+- `deferDetachedDialogShow.ts` stays **intentionally included** despite its partial coverage: it is a temporary upstream workaround whose detached-dialog retry needs real dialog-connection timing, and it leaves with the upstream fix rather than being hidden to raise the percentage.
+- **No coverage thresholds are configured** (none in `vite.config.ts`), and coverage output goes to the default `$APP/coverage/` directory (gitignored).
 
 ## Contract Pins Worth Keeping
 
