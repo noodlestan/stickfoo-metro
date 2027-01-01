@@ -1,6 +1,7 @@
 import { createSignatureService } from './createSignatureService';
 
 export { createSignatureService } from './createSignatureService';
+export { getBeatsFromSignature } from './getBeatsFromSignature';
 export {
 	DEFAULT_SIG_DIV,
 	DEFAULT_SIG_NUM,
