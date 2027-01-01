@@ -11,9 +11,10 @@ import { scheduledRepeats } from '../../test/helpers/transport/scheduledRepeats'
 import { transportBpmMock } from '../../test/helpers/transport/transportBpmMock';
 import { transportHandlers, transportMock } from '../../test/helpers/transport/transportMock';
 import { metronomeService } from '../audio/services/Metronome';
-import { signatureService } from '../audio/services/Signature';
+import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
 import { songService } from '../audio/services/Song';
 import { DEFAULT_PART_ID } from '../audio/services/SongParts';
+import { DEFAULT_BPM, tempoService } from '../audio/services/Tempo';
 
 const samplerRegistry = vi.hoisted((): { instances: ToneSamplerDouble[] } => ({ instances: [] }));
 const transportStartMock = vi.mocked(transportMock.start);
@@ -71,6 +72,58 @@ function findButton(label: string): HTMLButtonElement {
 		throw new Error(`Expected a "${label}" button to be rendered.`);
 	}
 	return button;
+}
+
+function findSettingsTrigger(container: HTMLElement): HTMLButtonElement {
+	const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+
+	if (trigger === null) {
+		throw new Error('Expected the Settings trigger to be rendered.');
+	}
+
+	return trigger;
+}
+
+function findSettingsDialog(container: HTMLElement): HTMLDialogElement {
+	const dialog = container.querySelector<HTMLDialogElement>('dialog[aria-labelledby]');
+
+	if (dialog === null) {
+		throw new Error('Expected the Settings dialog to be rendered.');
+	}
+
+	return dialog;
+}
+
+function findLabelledControl<T extends HTMLElement>(root: HTMLElement, labelText: string): T {
+	const label = Array.from(root.querySelectorAll('label')).find(
+		candidate => candidate.textContent?.trim() === labelText,
+	);
+	const control = label?.htmlFor === undefined ? null : document.getElementById(label.htmlFor);
+
+	if (control === null) {
+		throw new Error(`Expected the ${labelText} control to be rendered.`);
+	}
+
+	return control as T;
+}
+
+function findButtonByAccessibleName(root: HTMLElement, accessibleName: string): HTMLButtonElement {
+	const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(candidate => {
+		const candidateName = candidate.getAttribute('aria-label') ?? candidate.textContent;
+
+		return candidateName?.trim() === accessibleName;
+	});
+
+	if (button === undefined) {
+		throw new Error(`Expected a "${accessibleName}" button to be rendered.`);
+	}
+
+	return button;
+}
+
+function setInputValue(input: HTMLInputElement, value: string): void {
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 async function flushAsync(): Promise<void> {
@@ -437,5 +490,60 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 	} finally {
 		dispose();
+	}
+});
+
+it('WHEN Settings is opened while stopped THEN editing beats per measure and tempo reaches the services and the Flash beat spaces', async () => {
+	const { container, dispose } = await renderVisualizationApp();
+
+	try {
+		expect(metronomeService.isPlaying()).toBe(false);
+		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
+
+		findSettingsTrigger(container).click();
+		await flushAsync();
+
+		const dialog = findSettingsDialog(container);
+		const labelledById = dialog.getAttribute('aria-labelledby');
+		const dialogTitle =
+			labelledById === null ? null : dialog.ownerDocument.getElementById(labelledById);
+
+		expect(dialog.open).toBe(true);
+		expect(dialogTitle?.textContent?.trim()).toBe('Settings');
+
+		const tempoInput = findLabelledControl<HTMLInputElement>(dialog, 'Tempo (BPM)');
+		const beatsPerMeasureInput = findLabelledControl<HTMLInputElement>(dialog, 'Beats per measure');
+		const beatUnitSelect = findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit');
+
+		expect(tempoInput).toBeInstanceOf(HTMLInputElement);
+		expect(beatsPerMeasureInput).toBeInstanceOf(HTMLInputElement);
+		expect(beatUnitSelect).toBeInstanceOf(HTMLSelectElement);
+
+		setInputValue(beatsPerMeasureInput, '3');
+		await flushAsync();
+
+		expect(signatureService.num()).toBe(3);
+		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(3);
+		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+
+		setInputValue(tempoInput, '140');
+		await flushAsync();
+
+		expect(tempoService.bpm()).toBe(140);
+		expect(metronomeService.isPlaying()).toBe(false);
+
+		findButtonByAccessibleName(dialog, 'Close').click();
+		await flushAsync();
+
+		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
+		expect(container.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
+	} finally {
+		dispose();
+		tempoService.setBpm(DEFAULT_BPM);
+		songService.updatePartSignature(DEFAULT_PART_ID, {
+			num: DEFAULT_SIG_NUM,
+			div: DEFAULT_SIG_DIV,
+		});
+		signatureService.setSignature({ num: DEFAULT_SIG_NUM, div: DEFAULT_SIG_DIV });
 	}
 });
