@@ -33,6 +33,6 @@ This supersedes the scheduling portions of the [Tone.js playback services ADR](t
 
 - Beat unit now governs feel and loop duration (2 = half speed, 8 = double, 16 = quadruple at equal BPM); signature and tempo changes behave musically (next loop / live respectively).
 - The pure core (time math, Timeline generation) is unit-tested across signatures; the scheduler is testable through factory doubles, though real timing behaviour still requires browser listening (see [testing and mocking](../design/testing-and-mocking.md)).
-- Tone/Solid boundary workarounds and accepted debt are recorded in [workarounds and technical debt](../design/workarounds-and-technical-debt.md); the layer is shaped for later extraction once the signature-push inversion and transport injection are done.
+- Tone/Solid boundary workarounds and accepted debt are recorded in [workarounds and technical debt](../design/workarounds-and-technical-debt.md); the layer is shaped for later extraction once explicit entry-point graph construction and Tone transport injection into `createTransportService` are done.
 
 See also the [musical service layer design](../design/musical-service-layer.md).

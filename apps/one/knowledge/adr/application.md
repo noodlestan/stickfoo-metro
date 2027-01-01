@@ -28,5 +28,6 @@ After the Flash MVP surface and the ported musical service layer were integrated
 - Screen structure and settings visibility are owned by the application/screen layer, while audio scheduling, signature application, and loop timing remain owned by the musical service layer and its ADR.
 - Settings edits can be understood as two distinct states for signature — configured versus sounding — while tempo changes take effect immediately during playback.
 - The MVP groove is available on load from the seeded one-part song, with no song selection step required before playback.
+- The provider composition ships `ThemeStandard` only, with no dev-tools UI: `DebugStyles`/`@no-comply/solid-dev-tools` is absent from `UIRootProvider`, `vite.config.ts`, and `$APP/package.json` (see the [stack ADR](stack.md) and [dependencies ADR](dependencies.md)).
 
 See also the [application structure design](../design/overview.md), the [UX MVP design](../design/ux-mvp.md), the [dependencies ADR](dependencies.md), and the [Tone.js playback services ADR](tonejs.md).

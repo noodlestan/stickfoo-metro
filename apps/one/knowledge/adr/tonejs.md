@@ -22,17 +22,17 @@ The Studio sandbox at `$STUDIO_SANDBOX` is a comparison reference, not the autho
 
 Metro One separates Tone.js context startup, transport operations, sample playback, and metronome coordination into services. The metronome service coordinates the Tone, Signature, Sampler, and Transport services. Tempo and Signature services expose reactive state rather than owning the transport.
 
-Starting the metronome first awaits `ToneService.start()`, which resumes the Tone context. If startup has not been cancelled, the metronome registers a repeating quarter-note callback with the Transport service, marks playback active, and starts the transport. Each scheduled callback passes Tone's scheduled time to the Sampler service and advances the current beat from one through the configured signature numerator before returning to beat one.
+Starting the metronome first awaits `ToneService.start()`, which resumes the Tone context. If startup has not been cancelled, the metronome subscribes to the Transport scheduler at signature-beat intervals and starts the transport; the scheduler fires due steps in its tick window at their exact audio times. The current scheduling behaviour is recorded in the [musical service layer ADR](musical-service-layer.md) and the [musical service layer design](../design/musical-service-layer.md), which supersede the scheduling account formerly given here.
 
-Stopping playback invalidates pending startup, clears the registered transport event, stops the transport, and resets the current beat to one. The Sampler service uses the measure-start sample on beat one when that sample is ready; otherwise it uses the ordinary sample. It forwards the scheduled time to Tone when triggering a sample.
+Stopping playback invalidates pending startup, clears the registered transport event, stops the transport, and resets the current beat to one. On beat one the measure-start sample replaces the ordinary sample, with no readiness gate (see the [musical service layer ADR](musical-service-layer.md)). It forwards the scheduled time to Tone when triggering a sample.
 
-The current Tempo service stores a bounded, rounded BPM value, but it does not write that value to `Tone.Transport.bpm`. The Signature denominator is stored and exposed, but the current Transport schedule remains a quarter-note repeat. The tested metronome beat cycle uses the signature numerator.
+The Tempo service stores a bounded, rounded BPM value; Transport syncs that value to `Tone.Transport.bpm` live with an effect, so tempo changes apply during playback. The Signature denominator drives beat spacing and the `${div}n` note duration (see the [musical service layer ADR](musical-service-layer.md) and [musical service layer design](../design/musical-service-layer.md)).
 
 ## Consequences
 
 - Each service has a focused boundary that can be tested with controlled Tone.js doubles.
 - The service tests establish scheduling and state behavior; they do not verify audible output from a real audio device.
-- Timeline-aware scheduling, seeking, looping, and measure-based note generation in the Studio reference are not Metro One behavior and are not implied by this decision.
+- Timeline-aware scheduling, seeking, looping, and measure-based note generation are now Metro One behaviour under the superseding [musical service layer ADR](musical-service-layer.md); this ADR's service-boundary rationale remains in force.
 
 See also the [playback service inventory](../design/components.md) and
 [application and playback overview](../design/overview.md).
