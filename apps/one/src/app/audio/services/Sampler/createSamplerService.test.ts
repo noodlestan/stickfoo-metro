@@ -3,19 +3,22 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { ToneSamplerDouble } from '../../../../test/helpers/sampler/ToneSamplerDouble';
 
-import {
-	MEASURE_START_SAMPLE_SLOT,
-	ORDINARY_SAMPLE_SLOT,
-	type SampleSlot,
-	createSamplerService,
-} from './index';
+import { createSamplerService } from './index';
 
-const samplerMocks: ToneSamplerDouble[] = [];
+const samplerMocks: RecordingSamplerDouble[] = [];
 
 class RecordingSamplerDouble extends ToneSamplerDouble {
+	destinationCallCount = 0;
+
 	constructor(sampleMap: Record<string, string | AudioBuffer>, options: { onload: () => void }) {
 		super(sampleMap, options);
 		samplerMocks.push(this);
+	}
+
+	override toDestination(): this {
+		this.destinationCallCount += 1;
+
+		return super.toDestination();
 	}
 }
 
@@ -33,160 +36,79 @@ beforeEach(() => {
 	samplerMocks.length = 0;
 });
 
-it('WHEN separate services load samples they retain independent slots', () => {
+it('WHEN createSampler is called it constructs the injected Sampler with the supplied map and onload', () => {
+	const samplerService = createSamplerServiceDouble();
+	const map = { C1: 'click.wav', C2: 'wood.mp3' };
+
+	const instance = samplerService.createSampler({ map });
+
+	const samplerDouble = samplerMocks[0];
+
+	if (samplerDouble === undefined) {
+		throw new Error('Expected the sampler mock to be created.');
+	}
+
+	expect(samplerDouble.sampleMap).toEqual({ C1: 'click.wav', C2: 'wood.mp3' });
+	expect(typeof samplerDouble.options.onload).toBe('function');
+	expect(samplerDouble.destinationCallCount).toBe(1);
+	expect(instance.sampler).toBe(samplerDouble);
+});
+
+it('WHEN onload has not fired isReady is false and after onload it is true', () => {
+	const samplerService = createSamplerServiceDouble();
+
+	const instance = samplerService.createSampler({ map: { C1: 'click.wav' } });
+
+	const samplerDouble = samplerMocks[0];
+
+	if (samplerDouble === undefined) {
+		throw new Error('Expected the sampler mock to be created.');
+	}
+
+	expect(instance.isReady()).toBe(false);
+
+	samplerDouble.options.onload();
+
+	expect(instance.isReady()).toBe(true);
+});
+
+it('WHEN two sampler instances are created their readiness is independent', () => {
+	const samplerService = createSamplerServiceDouble();
+	const firstInstance = samplerService.createSampler({ map: { C1: 'first.wav' } });
+	const secondInstance = samplerService.createSampler({ map: { C2: 'second.wav' } });
+
+	const firstSampler = samplerMocks[0];
+	const secondSampler = samplerMocks[1];
+
+	if (firstSampler === undefined || secondSampler === undefined) {
+		throw new Error('Expected both sampler mocks to be created.');
+	}
+
+	firstSampler.options.onload();
+
+	expect(firstInstance.isReady()).toBe(true);
+	expect(secondInstance.isReady()).toBe(false);
+
+	secondSampler.options.onload();
+
+	expect(firstInstance.isReady()).toBe(true);
+	expect(secondInstance.isReady()).toBe(true);
+});
+
+it('WHEN separate services create samplers their readiness is independent', () => {
 	const firstSamplerService = createSamplerServiceDouble();
 	const secondSamplerService = createSamplerServiceDouble();
+	const firstInstance = firstSamplerService.createSampler({ map: { C1: 'first.wav' } });
+	const secondInstance = secondSamplerService.createSampler({ map: { C1: 'second.wav' } });
 
-	firstSamplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'first.wav');
+	const firstSampler = samplerMocks[0];
 
-	const ordinarySampler = samplerMocks[0];
-	if (ordinarySampler === undefined) {
-		throw new Error('Expected the ordinary sampler mock to be created.');
+	if (firstSampler === undefined) {
+		throw new Error('Expected the first sampler mock to be created.');
 	}
-	ordinarySampler.options.onload();
 
-	expect(firstSamplerService.isSampleReady(ORDINARY_SAMPLE_SLOT)).toBe(true);
-	expect(secondSamplerService.isSampleReady(ORDINARY_SAMPLE_SLOT)).toBe(false);
-});
+	firstSampler.options.onload();
 
-it('WHEN both slots are loaded it reports readiness and keeps their sources', () => {
-	const samplerService = createSamplerServiceDouble();
-
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	const measureStartSampler = samplerMocks[1];
-	if (ordinarySampler === undefined || measureStartSampler === undefined) {
-		throw new Error('Expected both sampler mocks to be created.');
-	}
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
-
-	expect(samplerService.isSampleReady(ORDINARY_SAMPLE_SLOT)).toBe(true);
-	expect(samplerService.isSampleReady(MEASURE_START_SAMPLE_SLOT)).toBe(true);
-	expect(ordinarySampler.sampleMap).toEqual({ C4: 'ordinary.wav' });
-	expect(measureStartSampler.sampleMap).toEqual({ C4: 'measure-start.wav' });
-});
-
-it.each<SampleSlot>([ORDINARY_SAMPLE_SLOT, MEASURE_START_SAMPLE_SLOT])(
-	'WHEN the %s slot is replaced it resets readiness and disposes the prior sampler',
-	slot => {
-		const samplerService = createSamplerServiceDouble();
-		samplerService.loadSample(slot, 'old.wav');
-
-		const previousSampler = samplerMocks[0];
-		if (previousSampler === undefined) {
-			throw new Error('Expected the initial sampler mock to be created.');
-		}
-		previousSampler.options.onload();
-
-		samplerService.loadSample(slot, 'new.wav');
-
-		expect(previousSampler.disposed).toBe(true);
-		expect(samplerService.isSampleReady(slot)).toBe(false);
-
-		previousSampler.options.onload();
-
-		expect(samplerService.isSampleReady(slot)).toBe(false);
-
-		const replacementSampler = samplerMocks[1];
-		if (replacementSampler === undefined) {
-			throw new Error('Expected the replacement sampler mock to be created.');
-		}
-		replacementSampler.options.onload();
-
-		expect(samplerService.isSampleReady(slot)).toBe(true);
-	},
-);
-
-it('WHEN an ordinary beat is requested it plays the ordinary sample', () => {
-	const samplerService = createSamplerServiceDouble();
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	if (ordinarySampler === undefined) {
-		throw new Error('Expected the ordinary sampler mock to be created.');
-	}
-	ordinarySampler.options.onload();
-
-	samplerService.playSample(2);
-
-	expect(ordinarySampler.triggerAttackReleaseCalls).toHaveLength(1);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: undefined },
-	]);
-});
-
-it('WHEN beat one is requested and measure-start is loaded it replaces ordinary playback', () => {
-	const samplerService = createSamplerServiceDouble();
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	const measureStartSampler = samplerMocks[1];
-	if (ordinarySampler === undefined || measureStartSampler === undefined) {
-		throw new Error('Expected both sampler mocks to be created.');
-	}
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
-
-	samplerService.playSample(1);
-
-	expect(ordinarySampler.triggerAttackReleaseCalls).toHaveLength(0);
-	expect(measureStartSampler.triggerAttackReleaseCalls).toHaveLength(1);
-	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: undefined },
-	]);
-});
-
-it('WHEN a scheduled time is supplied it forwards it to the Tone sampler', () => {
-	const samplerService = createSamplerServiceDouble();
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	if (ordinarySampler === undefined) {
-		throw new Error('Expected the ordinary sampler mock to be created.');
-	}
-	ordinarySampler.options.onload();
-
-	samplerService.playSample(2, 1.25);
-
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
-	]);
-});
-
-it('WHEN beat one is requested before measure-start loads it falls back to ordinary', () => {
-	const samplerService = createSamplerServiceDouble();
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	if (ordinarySampler === undefined) {
-		throw new Error('Expected the ordinary sampler mock to be created.');
-	}
-	ordinarySampler.options.onload();
-
-	samplerService.playSample(1);
-
-	expect(ordinarySampler.triggerAttackReleaseCalls).toHaveLength(1);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: undefined },
-	]);
-});
-
-it('WHEN a requested sample is unavailable it does not play audio', () => {
-	const samplerService = createSamplerServiceDouble();
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
-
-	const measureStartSampler = samplerMocks[0];
-	if (measureStartSampler === undefined) {
-		throw new Error('Expected the measure-start sampler mock to be created.');
-	}
-	measureStartSampler.options.onload();
-
-	samplerService.playSample(2);
-
-	expect(measureStartSampler.triggerAttackReleaseCalls).toHaveLength(0);
+	expect(firstInstance.isReady()).toBe(true);
+	expect(secondInstance.isReady()).toBe(false);
 });

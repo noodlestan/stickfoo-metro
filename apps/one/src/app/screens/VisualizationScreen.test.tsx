@@ -92,7 +92,9 @@ function countRepeats(interval: string): number {
 }
 
 function findSamplerBySource(source: string) {
-	const sampler = samplerRegistry.instances.find(candidate => candidate.sampleMap.C4 === source);
+	const sampler = samplerRegistry.instances.find(candidate =>
+		Object.values(candidate.sampleMap).includes(source),
+	);
 	if (sampler === undefined) {
 		throw new Error(`Expected a sampler loaded with ${source}.`);
 	}
@@ -128,13 +130,13 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 });
 
 it('WHEN Start is pressed it plays the expected samples and advances the visible beat', async () => {
-	const ordinarySampler = findSamplerBySource('/audio/metronome/wood.mp3');
-	const measureStartSampler = findSamplerBySource('/audio/metronome/click.wav');
+	const sampler = findSamplerBySource('/audio/metronome/click.wav');
 
-	expect(ordinarySampler.sampleMap).toEqual({ C4: '/audio/metronome/wood.mp3' });
-	expect(measureStartSampler.sampleMap).toEqual({ C4: '/audio/metronome/click.wav' });
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
+	expect(sampler.sampleMap).toEqual({
+		C1: '/audio/metronome/click.wav',
+		C2: '/audio/metronome/wood.mp3',
+	});
+	sampler.options.onload();
 
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
@@ -162,15 +164,16 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Playing');
-		expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
-			{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
+		expect(sampler.triggerAttackReleaseCalls).toEqual([
+			{ note: 'C1', duration: '4n', scheduledTime: 1.25, velocity: 1 },
 		]);
 
 		tickAt('101:0:0', 1.5);
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
-		expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-			{ note: 'C4', duration: '8n', scheduledTime: 1.5 },
+		expect(sampler.triggerAttackReleaseCalls).toEqual([
+			{ note: 'C1', duration: '4n', scheduledTime: 1.25, velocity: 1 },
+			{ note: 'C2', duration: '4n', scheduledTime: 1.5, velocity: 0.5 },
 		]);
 	} finally {
 		dispose();
@@ -201,10 +204,8 @@ it('WHEN the default route mounts it renders one Visualization landmark with one
 });
 
 it('WHEN Stop is pressed it halts playback and resets the visible beat to one', async () => {
-	const ordinarySampler = findSamplerBySource('/audio/metronome/wood.mp3');
-	const measureStartSampler = findSamplerBySource('/audio/metronome/click.wav');
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
+	const sampler = findSamplerBySource('/audio/metronome/click.wav');
+	sampler.options.onload();
 
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
@@ -238,10 +239,8 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 });
 
 it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat one keeping them rendered, and restart reuses the same repeat', async () => {
-	const ordinarySampler = findSamplerBySource('/audio/metronome/wood.mp3');
-	const measureStartSampler = findSamplerBySource('/audio/metronome/click.wav');
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
+	const sampler = findSamplerBySource('/audio/metronome/click.wav');
+	sampler.options.onload();
 
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();

@@ -10,6 +10,7 @@ export class ToneSamplerDouble {
 		note: string;
 		duration: string;
 		scheduledTime: number | undefined;
+		velocity: number | undefined;
 	}[] = [];
 
 	disposed = false;
@@ -23,8 +24,13 @@ export class ToneSamplerDouble {
 		return this;
 	}
 
-	triggerAttackRelease(note: string, duration: string, scheduledTime?: number): void {
-		this.triggerAttackReleaseCalls.push({ note, duration, scheduledTime });
+	triggerAttackRelease(
+		note: string,
+		duration: string,
+		scheduledTime?: number,
+		velocity?: number,
+	): void {
+		this.triggerAttackReleaseCalls.push({ note, duration, scheduledTime, velocity });
 	}
 
 	dispose(): void {

@@ -7,7 +7,7 @@ import { scheduledRepeats } from '../../../../test/helpers/transport/scheduledRe
 import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
 import { transportHandlers, transportMock } from '../../../../test/helpers/transport/transportMock';
 import type { FooMeasure, TimelineTrack } from '../../types';
-import { MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT, createSamplerService } from '../Sampler';
+import { createSamplerService } from '../Sampler';
 import { createSignatureService } from '../Signature';
 import { createTempoService } from '../Tempo';
 import type { TimelineService } from '../Timeline/types';
@@ -50,8 +50,8 @@ function makeMeasureFixture(overrides: Partial<FooMeasure> = {}): FooMeasure {
 	return {
 		index: 0,
 		part: 'metro',
-		signature: { num: 8, div: 8 },
-		beats: 8,
+		signature: { num: 4, div: 4 },
+		beats: 4,
 		startBeat: 100,
 		partIndex: 0,
 		arrangementIndex: 0,
@@ -64,7 +64,7 @@ function makeTimelineFixture(): TimelineTrack {
 	return {
 		measures: [
 			makeMeasureFixture(),
-			makeMeasureFixture({ index: 1, startBeat: 108, beats: 8, end: true }),
+			makeMeasureFixture({ index: 1, startBeat: 104, beats: 4, end: true }),
 		],
 		offset: 0,
 	};
@@ -76,7 +76,7 @@ function createTimelineServiceDouble(): TimelineService {
 	return { createTimelineTrack: () => timeline };
 }
 
-function makeMetronomeService(options: { bpm?: number; signatureNum?: number } = {}) {
+function makeMetronomeService(options: { bpm?: number } = {}) {
 	const tempoService = createTempoService();
 
 	if (options.bpm !== undefined) {
@@ -84,16 +84,10 @@ function makeMetronomeService(options: { bpm?: number; signatureNum?: number } =
 	}
 
 	const signatureService = createSignatureService();
-
-	if (options.signatureNum !== undefined) {
-		signatureService.setNum(options.signatureNum);
-		signatureService.setDiv(8);
-	}
-
 	const samplerService = createSamplerServiceDouble();
 	const transportService = createTransportService({
 		timelineService: createTimelineServiceDouble(),
-		signatureService: createSignatureService(),
+		signatureService,
 		tempoService,
 	});
 	const metronomeService = createMetronomeService({
@@ -105,6 +99,16 @@ function makeMetronomeService(options: { bpm?: number; signatureNum?: number } =
 	});
 
 	return { metronomeService, samplerService, signatureService, tempoService, transportService };
+}
+
+function getMetronomeSampler(): ToneSamplerDouble {
+	const sampler = samplerMocks[0];
+
+	if (sampler === undefined) {
+		throw new Error('Expected the metronome sampler mock to be created.');
+	}
+
+	return sampler;
 }
 
 function getTickCallback(): (scheduledTime: number) => void {
@@ -155,6 +159,7 @@ it('WHEN the service is created it is stopped at beat one without unlocking Tone
 	const { metronomeService } = makeMetronomeService();
 
 	expect(metronomeService.isPlaying()).toBe(false);
+	expect(metronomeService.isReady()).toBe(false);
 	expect(metronomeService.currentBeat()).toBe(1);
 	expect(contextResumeMock).not.toHaveBeenCalled();
 	expect(transportStartMock).not.toHaveBeenCalled();
@@ -190,6 +195,7 @@ it('WHEN playback is stopped during Tone startup it does not start the transport
 	contextResumeMock.mockImplementationOnce(() => toneStartup);
 
 	const { metronomeService } = makeMetronomeService();
+	const sampler = getMetronomeSampler();
 
 	const startPromise = metronomeService.start();
 	await vi.waitFor(() => {
@@ -204,125 +210,88 @@ it('WHEN playback is stopped during Tone startup it does not start the transport
 	await startPromise;
 
 	expect(transportStartMock).not.toHaveBeenCalled();
-	expect(samplerMocks).toHaveLength(0);
+	expect(sampler.triggerAttackReleaseCalls).toEqual([]);
 	expect(metronomeService.isPlaying()).toBe(false);
 });
 
-it('WHEN beats are driven through the 4n tick it walks beats 1 to 8 of an 8/8 signature with the right samples', async () => {
-	const { metronomeService, samplerService } = makeMetronomeService({ signatureNum: 8 });
+it('WHEN ticking across positions it triggers C1 only on beat 0 and C2 otherwise with accent velocities', async () => {
+	const { metronomeService } = makeMetronomeService();
+	const sampler = getMetronomeSampler();
 
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	const measureStartSampler = samplerMocks[1];
-
-	if (ordinarySampler === undefined || measureStartSampler === undefined) {
-		throw new Error('Expected both sampler mocks to be created.');
-	}
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
+	expect(sampler.sampleMap).toEqual({
+		C1: '/audio/metronome/click.wav',
+		C2: '/audio/metronome/wood.mp3',
+	});
 
 	await metronomeService.start();
 
-	const positions = [
-		'100:0:0',
-		'100:0:2',
-		'101:0:0',
-		'101:0:2',
-		'102:0:0',
-		'102:0:2',
-		'103:0:0',
-		'103:0:2',
-	];
-	const expectedBeats = [1, 2, 3, 4, 5, 6, 7, 8];
+	tickAt('100:0:0', 1);
+	tickAt('101:0:0', 1.5);
+	tickAt('102:0:0', 2);
+	tickAt('103:0:0', 2.5);
 
-	positions.forEach((position, index) => {
-		const expectedBeat = expectedBeats[index] as number;
-
-		tickAt(position, 1 + index * 0.25);
-		expect(metronomeService.currentBeat()).toBe(expectedBeat);
-	});
-
-	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1 },
-	]);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
-		{ note: 'C4', duration: '8n', scheduledTime: 1.5 },
-		{ note: 'C4', duration: '8n', scheduledTime: 1.75 },
-		{ note: 'C4', duration: '8n', scheduledTime: 2 },
-		{ note: 'C4', duration: '8n', scheduledTime: 2.25 },
-		{ note: 'C4', duration: '8n', scheduledTime: 2.5 },
-		{ note: 'C4', duration: '8n', scheduledTime: 2.75 },
+	expect(sampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C1', duration: '4n', scheduledTime: 1, velocity: 1 },
+		{ note: 'C2', duration: '4n', scheduledTime: 1.5, velocity: 0.5 },
+		{ note: 'C2', duration: '4n', scheduledTime: 2, velocity: 1 },
+		{ note: 'C2', duration: '4n', scheduledTime: 2.5, velocity: 0.5 },
 	]);
 });
 
-it('WHEN the loop wraps it plays the measure-start sample again and resets to beat one', async () => {
-	const { metronomeService, samplerService } = makeMetronomeService({ signatureNum: 8 });
-
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
-
-	const ordinarySampler = samplerMocks[0];
-	const measureStartSampler = samplerMocks[1];
-
-	if (ordinarySampler === undefined || measureStartSampler === undefined) {
-		throw new Error('Expected both sampler mocks to be created.');
-	}
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
+it('WHEN the loop wraps it triggers C1 again on beat 0', async () => {
+	const { metronomeService } = makeMetronomeService();
+	const sampler = getMetronomeSampler();
 
 	await metronomeService.start();
 	tickAt('100:0:0', 1);
-	tickAt('100:0:2', 1.25);
-	expect(metronomeService.currentBeat()).toBe(2);
+	tickAt('101:0:0', 1.5);
 
 	fireLoopStart();
 	tickAt('100:0:0', 2);
 
-	expect(metronomeService.currentBeat()).toBe(1);
-	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1 },
-		{ note: 'C4', duration: '8n', scheduledTime: 2 },
-	]);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
+	expect(sampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C1', duration: '4n', scheduledTime: 1, velocity: 1 },
+		{ note: 'C2', duration: '4n', scheduledTime: 1.5, velocity: 0.5 },
+		{ note: 'C1', duration: '4n', scheduledTime: 2, velocity: 1 },
 	]);
 });
 
-it('WHEN playback stops it unschedules, pauses and rewinds the transport, and resets to beat one', async () => {
-	const { metronomeService, samplerService } = makeMetronomeService({ signatureNum: 8 });
+it('WHEN div changes while playing it adds the subdivision on the next beat', async () => {
+	const { metronomeService, signatureService } = makeMetronomeService();
+	const sampler = getMetronomeSampler();
 
-	samplerService.loadSample(ORDINARY_SAMPLE_SLOT, 'ordinary.wav');
-	samplerService.loadSample(MEASURE_START_SAMPLE_SLOT, 'measure-start.wav');
+	await metronomeService.start();
 
-	const ordinarySampler = samplerMocks[0];
-	const measureStartSampler = samplerMocks[1];
+	signatureService.setSignature({ num: 4, div: 8 });
 
-	if (ordinarySampler === undefined || measureStartSampler === undefined) {
-		throw new Error('Expected both sampler mocks to be created.');
-	}
-	ordinarySampler.options.onload();
-	measureStartSampler.options.onload();
+	tickAt('101:0:0', 1.5);
+
+	const calls = sampler.triggerAttackReleaseCalls;
+
+	expect(calls).toHaveLength(2);
+	expect(calls[0]).toEqual({ note: 'C2', duration: '8n', scheduledTime: 1.5, velocity: 0.5 });
+	expect(calls[1]?.note).toBe('C2');
+	expect(calls[1]?.duration).toBe('8n');
+	expect(calls[1]?.velocity).toBe(0.2);
+	expect(calls[1]?.scheduledTime).toBeCloseTo(1.65);
+});
+
+it('WHEN playback stops it unschedules so further ticks record no sampler calls', async () => {
+	const { metronomeService } = makeMetronomeService();
+	const sampler = getMetronomeSampler();
 
 	await metronomeService.start();
 	tickAt('100:0:0', 1);
-	tickAt('100:0:2', 1.25);
 
 	metronomeService.stop();
 
 	expect(transportPauseMock).toHaveBeenCalled();
-	expect(transportMock.position).toBe('100:0:0');
 	expect(metronomeService.isPlaying()).toBe(false);
 	expect(metronomeService.currentBeat()).toBe(1);
 
 	tickAt('101:0:0', 1.5);
 
-	expect(measureStartSampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1 },
-	]);
-	expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
-		{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
+	expect(sampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C1', duration: '4n', scheduledTime: 1, velocity: 1 },
 	]);
 });

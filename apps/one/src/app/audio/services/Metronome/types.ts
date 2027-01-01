@@ -16,6 +16,7 @@ export type MetronomeServiceDependencies = {
 
 export type MetronomeService = {
 	isPlaying: Accessor<boolean>;
+	isReady: Accessor<boolean>;
 	currentBeat: Accessor<number>;
 	start: () => Promise<void>;
 	stop: () => void;
