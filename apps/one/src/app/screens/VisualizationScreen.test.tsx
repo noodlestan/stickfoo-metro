@@ -5,7 +5,7 @@ import { findButtonByAccessibleName } from '../../test/helpers/browser/findButto
 import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
 import { flushAsync } from '../../test/helpers/browser/flushAsync';
 import { renderApplication } from '../../test/helpers/browser/renderApplication';
-import { setInputValue } from '../../test/helpers/browser/setInputValue';
+import { setInputValue, setSelectValue } from '../../test/helpers/browser/setInputValue';
 import { ToneSamplerDouble } from '../../test/helpers/sampler/ToneSamplerDouble';
 import { contextResumeMock } from '../../test/helpers/tone/contextResumeMock';
 import { refreshAt, tickAt } from '../../test/helpers/transport/getRepeatCallback';
@@ -333,10 +333,18 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 
-		// Mirrors the stopped branch of SettingsForm: configure the part and
-		// push the sounding store immediately.
-		songService.updatePartSignature(DEFAULT_PART_ID, { num: 3, div: 4 });
-		signatureService.setSignature({ num: 3, div: 4 });
+		findSettingsTrigger(container).click();
+		await flushAsync();
+
+		const dialog = findSettingsDialog(container);
+
+		setInputValue(findLabelledControl<HTMLInputElement>(dialog, 'Beats per measure'), '3');
+		await flushAsync();
+
+		findButtonByAccessibleName(dialog, 'Close').click();
+		await flushAsync();
+
+		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Beat 1 of 3');
@@ -348,6 +356,11 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		expect(document.body.textContent).toContain('Beat 1 of 3');
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 
+		await vi.waitFor(() => {
+			expect(transportMock.loopStart).toBe('100:0:0');
+			expect(transportMock.loopEnd).toBe('103:0:0');
+		});
+
 		tickAt('100:0:0', 1.25, 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 3');
@@ -356,6 +369,48 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 3');
 		expect(beatStates(container)).toEqual(['is-previous', 'is-current', 'is-upcoming']);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN beat unit is edited while stopped THEN Start keeps four beat spaces and applies the two-quarter loop window', async () => {
+	loadMetronomeSamples();
+
+	const { container, dispose } = await renderApplication();
+
+	try {
+		expect(document.body.textContent).toContain('Beat 1 of 4');
+		expect(document.body.textContent).toContain('Stopped');
+
+		findSettingsTrigger(container).click();
+		await flushAsync();
+
+		const dialog = findSettingsDialog(container);
+
+		setSelectValue(findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit'), '8');
+		await flushAsync();
+
+		findButtonByAccessibleName(dialog, 'Close').click();
+		await flushAsync();
+
+		expect(signatureService.div()).toBe(8);
+		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(4);
+
+		await startMetronome();
+
+		await vi.waitFor(() => {
+			expect(transportMock.loopStart).toBe('100:0:0');
+			expect(transportMock.loopEnd).toBe('102:0:0');
+		});
+		expect(document.body.textContent).toContain('Playing');
+		expect(document.body.textContent).toContain('Beat 1 of 4');
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 	} finally {
 		dispose();
 	}
@@ -383,7 +438,18 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 			'is-upcoming',
 		]);
 
-		songService.updatePartSignature(DEFAULT_PART_ID, { num: 3, div: 4 });
+		findSettingsTrigger(container).click();
+		await flushAsync();
+
+		const playingDialog = findSettingsDialog(container);
+
+		setInputValue(findLabelledControl<HTMLInputElement>(playingDialog, 'Beats per measure'), '3');
+		await flushAsync();
+
+		findButtonByAccessibleName(playingDialog, 'Close').click();
+		await flushAsync();
+
+		expect(transportMock.loopEnd).toBe('104:0:0');
 
 		refreshAt('102:0:0', 'last');
 		await flushAsync();
@@ -404,6 +470,10 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 
 		expect(document.body.textContent).toContain('Beat 1 of 3');
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+
+		await vi.waitFor(() => {
+			expect(transportMock.loopEnd).toBe('103:0:0');
+		});
 	} finally {
 		dispose();
 	}
@@ -446,6 +516,7 @@ it('WHEN Settings is opened while stopped THEN editing beats per measure and tem
 		await flushAsync();
 
 		expect(tempoService.bpm()).toBe(140);
+		expect(transportBpmMock.value).toBe(140);
 		expect(metronomeService.isPlaying()).toBe(false);
 
 		findButtonByAccessibleName(dialog, 'Close').click();
