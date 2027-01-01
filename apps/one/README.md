@@ -1,14 +1,26 @@
-# Metro One Planning
+# Metro One
 
-> Plan and coordinate the Metro One application.
+> The first Stickfoo Metro metronome application.
 
-Planning artefacts for the Metro One metronome application.
+Application package for the Metro One metronome (`@stickfoo/metro-one`).
 
 ## Contents
 
-- `knowledge/` — design, research, planning, and decisions
-- `_roadmap/` — Metro One milestones
-- `_backlog/` — Metro One plans and work items
+- `src/` — application source
+- `knowledge/` — design and decisions
+- `public/audio/` — audio samples (`public/audio/metronome/click.wav`, `public/audio/metronome/wood.mp3`)
+
+## Commands
+
+Run from `apps/one`:
+
+- `npm run dev` — start the Vite dev server
+- `npm run build` — build the application
+- `npm run preview` — preview the production build
+- `npm run start` — build first, then preview
+- `npm run ci` — run lint, type-check, build, and tests
+
+Planning artefacts live in the planning repository declared by `artDependencies` in `package.json`, not in planning folders in this package.
 
 ## License
 

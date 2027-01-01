@@ -36,7 +36,7 @@ Service singletons are created at module import, outside any Solid root. Effects
 
 ### W8. Detached-dialog `showModal` deferral (pre-existing)
 
-`src/app/settings/deferDetachedDialogShow.ts` monkey-patches `HTMLDialogElement.showModal` to defer detached dialogs until connected, working around `@no-comply/standard-ui@0.0.11`. Remove it (and the `onDiscard` reliance; `onClose` is the reliable dismissal sync) when the upstream fix is installed.
+`src/app/settings/deferDetachedDialogShow.ts` monkey-patches `HTMLDialogElement.showModal` to defer detached dialogs until connected, working around `@no-comply/standard-ui@0.0.13`. Remove it (and the `onDiscard` reliance; `onClose` is the reliable dismissal sync) when the upstream fix is installed.
 
 ### W9. AudioContext startup warnings (pre-existing)
 
@@ -49,3 +49,4 @@ Creating samplers at import time makes Tone attempt to start its context before 
 - **D3. Dual time-derivation paths.** Registration-time reads parse the `position` string; callback-time reads use ticks. Both must stay consistent with the same conversion helpers.
 - **D4. Loop-window application is belt-and-braces.** The window is applied at `start()` and by an effect keyed on `loopCount` (`jumpToTime` refreshes the sounding snapshot without applying the window). Correct today, but the coupling is indirect; a single explicit `applyLoopWindow` call site at each sync boundary would be clearer.
 - **D5. Unproven beyond one bar.** Multi-measure arrangements are unit-tested as pure data, but only the single-measure loop has been heard in a real browser. Loop subranges (stored `loop.start`/`loop.end`) are ignored by `getLoopWindow`; there is no true pause API (`stop()` is pause+rewind); subdivisions are hard-coded by `div` rather than a user setting; Settings hard-codes `DEFAULT_PART_ID`. All are roadmap seams, not current defects.
+- **D6. Sanctioned-mandated dependencies.** `@noodlestan/tsconfig` and `@noodlestan/conventions-unit-tests` stay in the root `package.json` despite having no references in this repository: the peer registry Dependency Set `Root TS` mandates them, and `peer:check` fails if either is removed.

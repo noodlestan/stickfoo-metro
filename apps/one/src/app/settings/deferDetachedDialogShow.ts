@@ -1,6 +1,6 @@
 /** @provides a deferred showModal workaround for detached dialogs. */
 
-// TODO: Temporary workaround for @no-comply/standard-ui@0.0.11; remove after an upstream fix.
+// TODO: Temporary workaround for @no-comply/standard-ui@0.0.13; remove after an upstream fix.
 let isInstalled = false;
 
 export function deferDetachedDialogShow(): void {

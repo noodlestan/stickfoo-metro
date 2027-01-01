@@ -35,7 +35,6 @@ Read the installed convention indexes listed below and follow them when planning
 The following conventions apply to all packages in this repository:
 
 - `./node_modules/@noodlestan/conventions-repository/art/index.md` — Repository conventions.
-- `./node_modules/@noodlestan/conventions-npm-manifest/art/index.md` — NPM Manifest conventions.
 - `./node_modules/@noodlestan/conventions-package/art/index.md` — Package conventions.
 - `./node_modules/@noodlestan/conventions-knowledge/art/index.md` — Knowledge conventions.
 - `./node_modules/@noodlestan/conventions-typescript/art/index.md` — TypeScript conventions.

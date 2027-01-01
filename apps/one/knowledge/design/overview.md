@@ -42,13 +42,13 @@ The module-level `metronomeService` is a consumer of the ported musical service 
 
 Stopping pauses the transport and rewinds to the loop start, so the current beat resets to one.
 
-## Phase 1 Verification
+## Verification
 
 Run these commands from the Stickfoo Metro repository root unless a command names a workspace:
 
 ```bash
-npm run test:unit --workspace @stickfoo/metro-one -- --run
-npm run test:unit --workspace @stickfoo/metro-one -- --run --coverage
+npm run test --workspace @stickfoo/metro-one
+npm run test:ci --workspace @stickfoo/metro-one
 npm run build --workspace @stickfoo/metro-one
 npm run dev --workspace @stickfoo/metro-one
 npm run ci
@@ -56,4 +56,4 @@ npm run ci
 
 The package's Vitest configuration is in `apps/one/vite.config.ts`. Coverage includes application and provider source, excludes tests and test helpers, and declares no numeric threshold.
 
-Each Phase 1 implementation iteration was delivered as one atomic commit. Commit policy varied by plan and is recorded in each plan's Commit table.
+Verification is `npm run ci` in `apps/one` and at the repository root.
