@@ -8,6 +8,9 @@ export type TransportHandler = (...args: unknown[]) => void;
 
 export const transportHandlers: Record<string, TransportHandler[]> = {};
 
+/** When set, `getTicksAtTime` returns this instead of deriving ticks from `position`. */
+export const transportTicksMock = { value: undefined as number | undefined };
+
 /** @mocks Tone Transport from `tone` */
 export const transportMock = {
 	bpm: transportBpmMock,
@@ -16,6 +19,16 @@ export const transportMock = {
 	loopStart: '0:0:0',
 	loopEnd: '0:0:0',
 	timeSignature: 4,
+	PPQ: 192,
+	getTicksAtTime: vi.fn(() => {
+		if (transportTicksMock.value !== undefined) {
+			return transportTicksMock.value;
+		}
+
+		const parts = String(transportMock.position).split(':').map(Number);
+
+		return ((parts[0] ?? 0) + (parts[2] ?? 0) / 4) * 192;
+	}),
 	start: vi.fn<() => void>(),
 	pause: vi.fn<() => void>(),
 	stop: vi.fn<() => void>(),

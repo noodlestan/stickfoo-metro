@@ -1,3 +1,5 @@
+import { createRoot } from 'solid-js';
+
 import { signatureService } from '../Signature';
 import { songService } from '../Song';
 import { tempoService } from '../Tempo';
@@ -16,10 +18,12 @@ export type {
 	TransportServiceDependencies,
 } from './types';
 
-export const transportService = createTransportService({
-	timelineService,
-	signatureService,
-	tempoService,
-});
+export const transportService = createRoot(() =>
+	createTransportService({
+		timelineService,
+		signatureService,
+		tempoService,
+	}),
+);
 
 transportService.setLoopOn(songService.loop().on);

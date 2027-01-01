@@ -1,3 +1,5 @@
+import { createRoot } from 'solid-js';
+
 import { songService } from '../Song';
 
 import { createSignatureService } from './createSignatureService';
@@ -14,4 +16,4 @@ export {
 } from './constants';
 export type { SignatureService, SignatureServiceDependencies, SignatureValue } from './types';
 
-export const signatureService = createSignatureService({ songService });
+export const signatureService = createRoot(() => createSignatureService({ songService }));

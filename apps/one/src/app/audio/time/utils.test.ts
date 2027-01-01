@@ -240,20 +240,28 @@ it('WHEN addBeats subtracts across a measure boundary it lands in the previous m
 	expect(result).toEqual({ measure: 0, beat: 3, frame: 0 });
 });
 
-it('WHEN addBeats targets the cumulative start of an odd-signature measure it lands there', () => {
+it('WHEN addBeats adds one and a half eighth beats it lands mid-measure in beat units', () => {
 	const timeline = makeOddSignatureTimelineFixture();
 
 	const result = addBeats(timeline, { measure: 0, beat: 0, frame: 0 }, 1.5);
 
+	expect(result).toEqual({ measure: 0, beat: 1, frame: 0.5 });
+});
+
+it('WHEN addBeats adds three eighth beats it lands at the next measure start', () => {
+	const timeline = makeOddSignatureTimelineFixture();
+
+	const result = addBeats(timeline, { measure: 0, beat: 0, frame: 0 }, 3);
+
 	expect(result).toEqual({ measure: 1, beat: 0, frame: 0 });
 });
 
-it('WHEN addBeats targets the cumulative start of the 12/8 measure it lands there', () => {
-	const timeline = makeOddSignatureTimelineFixture();
+it('WHEN addInterval uses beat at div 8 it advances one eighth beat (half a quarter)', () => {
+	const timeline = makeSingleMeasureTimelineFixture(8, 2);
 
-	const result = addBeats(timeline, { measure: 0, beat: 0, frame: 0 }, 4);
+	const result = addInterval(timeline, { measure: 0, beat: 0, frame: 0 }, 'beat');
 
-	expect(result).toEqual({ measure: 2, beat: 0, frame: 0 });
+	expect(result).toEqual({ measure: 0, beat: 1, frame: 0 });
 });
 
 it('WHEN addBeats goes before the first measure it returns the first measure at beat 0', () => {

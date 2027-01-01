@@ -3,7 +3,12 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { scheduledRepeats } from '../../../../test/helpers/transport/scheduledRepeats';
 import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
-import { transportHandlers, transportMock } from '../../../../test/helpers/transport/transportMock';
+import {
+	type TransportHandler,
+	transportHandlers,
+	transportMock,
+	transportTicksMock,
+} from '../../../../test/helpers/transport/transportMock';
 import type { FooMeasure, FooSignature, FooTime, TimelineTrack } from '../../types';
 import { createSignatureService } from '../Signature';
 import { createSongService } from '../Song';
@@ -78,7 +83,7 @@ function getRepeatCallback(interval: string): (scheduledTime: number) => void {
 	return repeat.callback;
 }
 
-function getLoopStartHandler(): () => void {
+function getLoopStartHandler(): TransportHandler {
 	const handlers = transportHandlers.loopStart ?? [];
 	const handler = handlers[0];
 
@@ -121,6 +126,7 @@ beforeEach(() => {
 	transportMock.loopStart = '0:0:0';
 	transportMock.loopEnd = '0:0:0';
 	transportMock.timeSignature = 4;
+	transportTicksMock.value = undefined;
 	transportBpmMock.value = 120;
 });
 
@@ -130,6 +136,7 @@ it('WHEN the service is created it registers both repeats, rewinds, and register
 	makeTransportService();
 
 	expect(scheduledRepeats.map(repeat => repeat.interval)).toEqual(['4n', '32n']);
+	expect(transportMock.timeSignature).toBe(1);
 	expect(transportMock.position).toBe('100:0:0');
 	expect(transportHandlers.loopStart).toHaveLength(1);
 	expect(transportStartMock).not.toHaveBeenCalled();
@@ -238,6 +245,30 @@ it('WHEN the loopStart handler fires it resets schedules, pushes the first signa
 		{ measure: 0, beat: 1, frame: 0 },
 		{ measure: 0, beat: 0, frame: 0 },
 	]);
+});
+
+it('WHEN the loop wraps it derives the loop-start time from the event seconds, not the pre-wrap position', () => {
+	const { transportService } = makeTransportService();
+	const calls: FooTime[] = [];
+	const skippedTimes: FooTime[] = [];
+
+	transportService.schedule((_currentTime, time) => {
+		calls.push(time);
+	}, 'beat');
+	transportService.onSkip(time => {
+		skippedTimes.push(time);
+	});
+
+	// Position still reads the last beat (invocation happens lookahead-early),
+	// while the scheduled seconds correspond to the wrapped loop-start ticks.
+	transportMock.position = '103:0:2';
+	transportTicksMock.value = 100 * 192;
+
+	getLoopStartHandler()(0, 0);
+	getRepeatCallback('4n')(2);
+
+	expect(skippedTimes).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
+	expect(calls).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
 });
 
 it('WHEN looping is enabled for the default 4/4 timeline it computes the loop window from the Timeline', async () => {

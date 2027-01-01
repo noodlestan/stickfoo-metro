@@ -1,3 +1,5 @@
+import { createRoot } from 'solid-js';
+
 import type { FooSong } from '../../types';
 import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM } from '../Signature/constants';
 import { DEFAULT_PART_ID, songPartsService } from '../SongParts';
@@ -39,6 +41,6 @@ export const DEFAULT_SONG: FooSong = {
 	},
 };
 
-export const songService = createSongService({ songPartsService });
+export const songService = createRoot(() => createSongService({ songPartsService }));
 
 songService.setData(DEFAULT_SONG);

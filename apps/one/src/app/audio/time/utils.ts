@@ -120,10 +120,13 @@ export function addBeats(
 		throw new TimelineError(time);
 	}
 
-	const currentBeat = measure.startBeat + time.beat + time.frame;
-	const targetBeat = currentBeat + beats;
+	// `startBeat` is in quarter units; beat/frame are in signature beat units.
+	// Scale by 4 / div so advancing one beat at div 8 moves half a quarter.
+	const beatScale = 4 / measure.signature.div;
+	const currentQuarters = measure.startBeat + (time.beat + time.frame) * beatScale;
+	const targetQuarters = currentQuarters + beats * beatScale;
 	const { measures } = timeline;
-	const targetMeasure = findMeasureByToneBeat(timeline, targetBeat);
+	const targetMeasure = findMeasureByToneBeat(timeline, targetQuarters);
 
 	if (!targetMeasure) {
 		if (beats > 0) {
@@ -152,8 +155,10 @@ export function addBeats(
 	}
 
 	const resolvedTargetMeasure = targetMeasure as FooMeasure;
-	const beat = Math.floor(targetBeat - resolvedTargetMeasure.startBeat);
-	const frame = (targetBeat - resolvedTargetMeasure.startBeat) % 1;
+	const targetOffset =
+		(targetQuarters - resolvedTargetMeasure.startBeat) * (resolvedTargetMeasure.signature.div / 4);
+	const beat = Math.floor(targetOffset);
+	const frame = targetOffset - beat;
 
 	return {
 		measure: resolvedTargetMeasure.index,
@@ -206,11 +211,7 @@ export function toToneTime(timeline: TimelineTrack, time: FooTime): string {
 	return `${Math.floor(quarters)}:0:${(quarters % 1) * 4}`;
 }
 
-export function fromToneTime(transport: { position: unknown }, timeline: TimelineTrack): FooTime {
-	const positionComponents = String(transport.position).split(':').map(Number);
-	const toneBeat = positionComponents[0];
-	const toneSixteenths = positionComponents[2];
-	const quarters = toneBeat + toneSixteenths / 4;
+export function fooTimeFromQuarters(quarters: number, timeline: TimelineTrack): FooTime {
 	const { measures } = timeline;
 	const measure = findMeasureByToneBeat(timeline, quarters);
 
@@ -233,4 +234,16 @@ export function fromToneTime(transport: { position: unknown }, timeline: Timelin
 		beat,
 		frame,
 	};
+}
+
+export function fooTimeFromTicks(ticks: number, timeline: TimelineTrack, ppq: number): FooTime {
+	return fooTimeFromQuarters(ticks / ppq, timeline);
+}
+
+export function fromToneTime(transport: { position: unknown }, timeline: TimelineTrack): FooTime {
+	const positionComponents = String(transport.position).split(':').map(Number);
+	const toneBeat = positionComponents[0] as number;
+	const toneSixteenths = positionComponents[2] as number;
+
+	return fooTimeFromQuarters(toneBeat + toneSixteenths / 4, timeline);
 }

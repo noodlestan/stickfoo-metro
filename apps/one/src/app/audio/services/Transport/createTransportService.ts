@@ -1,7 +1,13 @@
 import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import { getTransport } from 'tone';
 
-import { addInterval, fromToneTime, nextDivision, toToneTime } from '../../time/utils';
+import {
+	addInterval,
+	fooTimeFromTicks,
+	fromToneTime,
+	nextDivision,
+	toToneTime,
+} from '../../time/utils';
 import type { FooInterval, FooTime, TimelineTrack, TransportLoop } from '../../types';
 import { findFirstMeasure, findMeasure, getLoopWindow } from '../Timeline';
 
@@ -19,6 +25,10 @@ export function createTransportService(
 ): TransportService {
 	const { timelineService, signatureService, tempoService } = dependencies;
 	const transport = getTransport();
+
+	// Position/loop strings below are in cumulative quarters, so the
+	// time signature must be 1 before any of them is parsed or set.
+	transport.timeSignature = 1;
 
 	const [isPlaying, setIsPlaying] = createSignal(false);
 	const [time, setTime] = createSignal<FooTime>({ measure: 0, beat: 0, frame: 0 });
@@ -111,9 +121,16 @@ export function createTransportService(
 		};
 	}
 
-	function processTimeline() {
+	function processTimeline(seconds?: number) {
 		const timeline = soundingTimeline;
-		const currentTime = fromToneTime(transport, timeline);
+
+		// Inside scheduled callbacks, derive time from the callback's scheduled
+		// seconds (ticks at that time, loop-aware) instead of reading position
+		// at invocation time, which lags by the lookahead and pre-dates a wrap.
+		const currentTime =
+			seconds !== undefined
+				? fooTimeFromTicks(transport.getTicksAtTime(seconds), timeline, transport.PPQ)
+				: fromToneTime(transport, timeline);
 		const measure = findMeasure(timeline, currentTime.measure);
 
 		if (measure) {
@@ -132,7 +149,7 @@ export function createTransportService(
 	}
 
 	function tick(currentTime: number): void {
-		const { timeline, time: tickTime, measure } = processTimeline();
+		const { timeline, time: tickTime, measure } = processTimeline(currentTime);
 
 		if (!measure || (measure.end && tickTime.beat > 0)) {
 			transport.pause();
@@ -149,14 +166,21 @@ export function createTransportService(
 		}
 	}
 
-	function handleLoopStart(): void {
+	function handleLoopStart(_tickTime?: number, seconds?: number): void {
 		soundingTimeline = timelineService.createTimelineTrack();
-		const loopStartTime = fromToneTime(transport, soundingTimeline);
-
-		resetSchedules(loopStartTime);
 		const firstMeasure = findFirstMeasure(soundingTimeline);
 
+		// Tone emits loopStart before invoking events at the wrapped ticks, but
+		// position still reads pre-wrap ticks at invocation time. Derive the
+		// loop-start time from the event's scheduled seconds instead.
+		const loopStartTime: FooTime =
+			seconds !== undefined
+				? fooTimeFromTicks(transport.getTicksAtTime(seconds), soundingTimeline, transport.PPQ)
+				: { measure: firstMeasure.index, beat: 0, frame: 0 };
+
+		resetSchedules(loopStartTime);
 		signatureService.setSignature(firstMeasure.signature);
+		setTime(loopStartTime);
 		setLoopCount(count => count + 1);
 		skipListeners.forEach(listener => {
 			listener(loopStartTime);

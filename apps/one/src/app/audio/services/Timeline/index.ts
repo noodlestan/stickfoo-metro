@@ -1,3 +1,5 @@
+import { createRoot } from 'solid-js';
+
 import { signatureService } from '../Signature';
 import { songService } from '../Song';
 
@@ -13,4 +15,6 @@ export type { LoopWindow } from './private/getLoopWindow';
 export { TimelineError } from './TimeLineError';
 export type { TimelineService, TimelineServiceDependencies } from './types';
 
-export const timelineService = createTimelineService({ songService, signatureService });
+export const timelineService = createRoot(() =>
+	createTimelineService({ songService, signatureService }),
+);
