@@ -1,6 +1,6 @@
 import type { Accessor } from 'solid-js';
 
-import type { FooInterval, FooTime } from '../../types';
+import type { FooInterval, FooTime, TimelineTrack } from '../../types';
 import type { SignatureService } from '../Signature/types';
 import type { TempoService } from '../Tempo/types';
 import type { TimelineService } from '../Timeline/types';
@@ -25,6 +25,8 @@ export type TransportService = {
 	time: Accessor<FooTime>;
 	loopCount: Accessor<number>;
 	isLooping: Accessor<boolean>;
+	syncSoundingSignature: () => void;
+	soundingTimeline: Accessor<TimelineTrack>;
 	start: () => void;
 	stop: () => void;
 	rewind: () => void;

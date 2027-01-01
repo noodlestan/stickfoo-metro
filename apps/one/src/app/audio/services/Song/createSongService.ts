@@ -8,7 +8,7 @@ import type {
 	FooSong,
 	TransportLoop,
 } from '../../types';
-import { SUPPORTED_SIG_DIVS, SUPPORTED_SIG_NUMS } from '../Signature/constants';
+import { DEFAULT_SIGNATURE, SUPPORTED_SIG_DIVS, SUPPORTED_SIG_NUMS } from '../Signature/constants';
 
 import { makeArrangementTrackEvent } from './private/makeArrangementTrackEvent';
 import type { SongService, SongServiceDependencies } from './types';
@@ -64,6 +64,10 @@ export function createSongService(dependencies: SongServiceDependencies): SongSe
 		songPartsService.setParts(nextParts);
 	}
 
+	function getPartSignature(partId: string): FooSignature {
+		return songPartsService.getPart(partId).signature ?? DEFAULT_SIGNATURE;
+	}
+
 	const createArrangementTrack = createMemo((): ArrangementTrack => {
 		const arrangements = arrangement();
 		const arrangementEvents: ArrangementTrackEvent[] = arrangements.reduce(
@@ -93,5 +97,6 @@ export function createSongService(dependencies: SongServiceDependencies): SongSe
 		setData,
 		setTitle,
 		updatePartSignature,
+		getPartSignature,
 	};
 }

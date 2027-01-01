@@ -21,4 +21,5 @@ export type SongService = {
 	setData: (song: FooSong) => void;
 	setTitle: (title: string | undefined) => void;
 	updatePartSignature: (partId: string, signature: FooSignature) => void;
+	getPartSignature: (partId: string) => FooSignature;
 };

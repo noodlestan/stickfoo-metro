@@ -587,6 +587,52 @@ it('WHEN looping is enabled for a single 4/8 measure it computes a two-quarter l
 	});
 });
 
+it('WHEN a signature is edited while stopped and syncSoundingSignature is called THEN it pushes the new sounding signature and timeline', () => {
+	const { transportService, songService, signatureService } = makeSongTransportService({
+		num: 4,
+		div: 4,
+	});
+
+	songService.updatePartSignature('metro', { num: 3, div: 4 });
+	transportService.syncSoundingSignature();
+
+	const firstMeasure = transportService
+		.soundingTimeline()
+		.measures.find(measure => measure.index === 0 && !measure.end);
+
+	expect(signatureService.num()).toBe(3);
+	expect(firstMeasure?.signature).toEqual({ num: 3, div: 4 });
+});
+
+it('WHEN a signature is edited while playing and syncSoundingSignature is called THEN it is a no-op until loopStart', () => {
+	const { transportService, songService, signatureService } = makeSongTransportService({
+		num: 4,
+		div: 4,
+	});
+
+	transportService.start();
+
+	songService.updatePartSignature('metro', { num: 3, div: 4 });
+	transportService.syncSoundingSignature();
+
+	const soundingMeasureBeforeLoop = transportService
+		.soundingTimeline()
+		.measures.find(measure => measure.index === 0 && !measure.end);
+
+	expect(signatureService.num()).toBe(4);
+	expect(soundingMeasureBeforeLoop?.signature).toEqual({ num: 4, div: 4 });
+
+	transportMock.position = '100:0:0';
+	getLoopStartHandler()(1, 60);
+
+	const soundingMeasureAfterLoop = transportService
+		.soundingTimeline()
+		.measures.find(measure => measure.index === 0 && !measure.end);
+
+	expect(signatureService.num()).toBe(3);
+	expect(soundingMeasureAfterLoop?.signature).toEqual({ num: 3, div: 4 });
+});
+
 it('WHEN a signature is edited while stopped THEN Start reapplies the loop window', async () => {
 	const songPartsService = createSongPartsService();
 	const songService = createSongService({ songPartsService });

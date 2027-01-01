@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 import { expect, it } from 'vitest';
 
-import type { FooTime } from '../../types';
+import type { FooTime, TimelineTrack } from '../../types';
 import { createSignatureService } from '../Signature';
 import { DEFAULT_SONG, createSongService } from '../Song';
 import { createSongPartsService } from '../SongParts';
@@ -21,10 +21,15 @@ function makeCurrentMeasureService() {
 
 	const [time, setTime] = createSignal<FooTime>({ measure: 0, beat: 0, frame: 0 });
 	const [loopCount, setLoopCount] = createSignal(0);
-	const transportService: Pick<TransportService, 'time' | 'loopCount'> = { time, loopCount };
-	const service = createCurrentMeasureService({ timelineService, transportService });
+	const [soundingTimeline] = createSignal<TimelineTrack>(timelineService.createTimelineTrack());
+	const transportService: Pick<TransportService, 'time' | 'loopCount' | 'soundingTimeline'> = {
+		time,
+		loopCount,
+		soundingTimeline,
+	};
+	const service = createCurrentMeasureService({ transportService });
 
-	return { service, setTime, setLoopCount };
+	return { service, setTime, setLoopCount, songService, timelineService };
 }
 
 it('GIVEN transport at measure 0 WHEN time is read THEN currentMeasure and its index track the arrangement measure', () => {
@@ -90,4 +95,20 @@ it('WHEN the transport loopCount signal changes THEN loopCount delegates to it',
 
 	setLoopCount(3);
 	expect(service.loopCount()).toBe(3);
+});
+
+it('GIVEN a configured signature edit WHEN the sounding snapshot is held THEN currentMeasure and preRollCount still read the sounding snapshot', () => {
+	const { service, setTime, songService, timelineService } = makeCurrentMeasureService();
+
+	setTime({ measure: 0, beat: 0, frame: 0 });
+
+	songService.updatePartSignature('metro', { num: 3, div: 4 });
+
+	const liveMeasure = timelineService
+		.createTimelineTrack()
+		.measures.find(measure => measure.index === 0 && !measure.end);
+
+	expect(liveMeasure?.signature).toEqual({ num: 3, div: 4 });
+	expect(service.currentMeasure()?.signature).toEqual({ num: 4, div: 4 });
+	expect(service.preRollCount()).toBe(4);
 });

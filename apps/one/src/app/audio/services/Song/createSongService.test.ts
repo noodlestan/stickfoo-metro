@@ -137,3 +137,48 @@ it('WHEN updatePartSignature is called with an unknown part it leaves parts unch
 	expect(songPartsService.parts()).toEqual([partA]);
 	expect(DEFAULT_SONG.loop.on).toBe(true);
 });
+
+it('WHEN getPartSignature is called for a signed part THEN it returns the part signature', () => {
+	const { songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA, partB],
+		arrangement: [
+			{ part: 'a', repeat: 1 },
+			{ part: 'b', repeat: 1 },
+		],
+		loop,
+	});
+
+	expect(songService.getPartSignature('a')).toEqual(partA.signature);
+});
+
+it('WHEN getPartSignature is called for an unsigned part THEN it returns the default signature', () => {
+	const { songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA, partB],
+		arrangement: [
+			{ part: 'a', repeat: 1 },
+			{ part: 'b', repeat: 1 },
+		],
+		loop,
+	});
+
+	expect(songService.getPartSignature('b')).toEqual({ num: 4, div: 4 });
+});
+
+it('WHEN getPartSignature is called for an unknown part THEN it returns the default signature', () => {
+	const { songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA, partB],
+		arrangement: [
+			{ part: 'a', repeat: 1 },
+			{ part: 'b', repeat: 1 },
+		],
+		loop,
+	});
+
+	expect(songService.getPartSignature('unknown')).toEqual({ num: 4, div: 4 });
+});

@@ -58,6 +58,20 @@ export function createTransportService(
 		signatureService.setSignature(measure.signature);
 	}
 
+	function syncSoundingSignature(): void {
+		if (isPlaying()) {
+			return;
+		}
+
+		soundingTimeline = timelineService.createTimelineTrack();
+		const measure = findMeasure(soundingTimeline, time().measure);
+
+		if (measure) {
+			lastSyncedMeasureIndex = undefined;
+			syncSignature(measure);
+		}
+	}
+
 	function setLoopOn(on: boolean): void {
 		setLoop(previousLoop => ({ ...previousLoop, on }));
 	}
@@ -354,6 +368,8 @@ export function createTransportService(
 		time,
 		loopCount,
 		isLooping: () => loop().on,
+		syncSoundingSignature,
+		soundingTimeline: () => soundingTimeline,
 		start,
 		stop,
 		rewind,

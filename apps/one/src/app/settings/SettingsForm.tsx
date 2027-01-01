@@ -1,15 +1,9 @@
 import { Field, Flex, NumberInput, Select } from '@no-comply/standard-ui';
 import { type Component, For } from 'solid-js';
 
-import {
-	DEFAULT_SIG_DIV,
-	DEFAULT_SIG_NUM,
-	SUPPORTED_SIG_DIVS,
-	SUPPORTED_SIG_NUMS,
-	signatureService,
-} from '../audio/services/Signature';
+import { SUPPORTED_SIG_DIVS, SUPPORTED_SIG_NUMS } from '../audio/services/Signature';
 import { songService } from '../audio/services/Song';
-import { DEFAULT_PART_ID, songPartsService } from '../audio/services/SongParts';
+import { DEFAULT_PART_ID } from '../audio/services/SongParts/constants';
 import { MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
 import { transportService } from '../audio/services/Transport';
 import type { FooSignature } from '../audio/types';
@@ -20,20 +14,12 @@ function parseNumber(value: string): number | undefined {
 }
 
 function configuredSignature(): FooSignature {
-	return (
-		songPartsService.parts().find(part => part.id === DEFAULT_PART_ID)?.signature ?? {
-			num: DEFAULT_SIG_NUM,
-			div: DEFAULT_SIG_DIV,
-		}
-	);
+	return songService.getPartSignature(DEFAULT_PART_ID);
 }
 
 function updateConfiguredSignature(nextSignature: FooSignature): void {
 	songService.updatePartSignature(DEFAULT_PART_ID, nextSignature);
-
-	if (!transportService.isPlaying()) {
-		signatureService.setSignature(nextSignature);
-	}
+	transportService.syncSoundingSignature();
 }
 
 function handleNumChange(value: string): void {

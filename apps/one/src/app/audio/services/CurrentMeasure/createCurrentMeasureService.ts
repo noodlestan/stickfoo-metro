@@ -6,10 +6,10 @@ import type { CurrentMeasureService, CurrentMeasureServiceDependencies } from '.
 export function createCurrentMeasureService(
 	dependencies: CurrentMeasureServiceDependencies,
 ): CurrentMeasureService {
-	const { timelineService, transportService } = dependencies;
+	const { transportService } = dependencies;
 
 	function currentMeasure(): FooMeasure | undefined {
-		const timeline = timelineService.createTimelineTrack();
+		const timeline = transportService.soundingTimeline();
 		const index = transportService.time().measure;
 
 		return findMeasure(timeline, index);
@@ -26,7 +26,7 @@ export function createCurrentMeasureService(
 	}
 
 	function preRollCount(): number {
-		return timelineService.createTimelineTrack().offset;
+		return transportService.soundingTimeline().offset;
 	}
 
 	function loopCount(): number {

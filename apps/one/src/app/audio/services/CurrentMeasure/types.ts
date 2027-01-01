@@ -1,10 +1,8 @@
 import type { FooMeasure } from '../../types';
-import type { TimelineService } from '../Timeline/types';
 import type { TransportService } from '../Transport/types';
 
 export type CurrentMeasureServiceDependencies = {
-	timelineService: Pick<TimelineService, 'createTimelineTrack'>;
-	transportService: Pick<TransportService, 'time' | 'loopCount'>;
+	transportService: Pick<TransportService, 'time' | 'loopCount' | 'soundingTimeline'>;
 };
 
 export type CurrentMeasureService = {
