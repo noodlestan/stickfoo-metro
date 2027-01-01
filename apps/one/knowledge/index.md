@@ -19,3 +19,4 @@
 | [adr/dependencies.md](adr/dependencies.md)                   | Dependency and extraction decisions                      |
 | [adr/tonejs.md](adr/tonejs.md)                               | Tone.js playback service boundaries and scheduling model |
 | [adr/musical-service-layer.md](adr/musical-service-layer.md) | Decision to port the Studio musical service layer        |
+| [adr/application.md](adr/application.md)                     | Metro One application and screen decisions               |
