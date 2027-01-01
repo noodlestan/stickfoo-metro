@@ -9,8 +9,11 @@ import { ToneSamplerDouble } from '../../test/helpers/sampler/ToneSamplerDouble'
 import { contextResumeMock } from '../../test/helpers/tone/contextResumeMock';
 import { scheduledRepeats } from '../../test/helpers/transport/scheduledRepeats';
 import { transportBpmMock } from '../../test/helpers/transport/transportBpmMock';
-import { transportMock } from '../../test/helpers/transport/transportMock';
+import { transportHandlers, transportMock } from '../../test/helpers/transport/transportMock';
 import { metronomeService } from '../audio/services/Metronome';
+import { signatureService } from '../audio/services/Signature';
+import { songService } from '../audio/services/Song';
+import { DEFAULT_PART_ID } from '../audio/services/SongParts';
 
 const samplerRegistry = vi.hoisted((): { instances: ToneSamplerDouble[] } => ({ instances: [] }));
 const transportStartMock = vi.mocked(transportMock.start);
@@ -49,6 +52,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	metronomeService.stop();
+	songService.updatePartSignature(DEFAULT_PART_ID, { num: 4, div: 4 });
+	signatureService.setSignature({ num: 4, div: 4 });
 });
 
 function beatStates(): (string | null)[] {
@@ -85,6 +90,11 @@ function getRepeatCallback(interval: string): (scheduledTime: number) => void {
 function tickAt(position: string, scheduledTime: number): void {
 	transportMock.position = position;
 	getRepeatCallback('4n')(scheduledTime);
+}
+
+function refreshAt(position: string): void {
+	transportMock.position = position;
+	getRepeatCallback('32n')(0);
 }
 
 function countRepeats(interval: string): number {
@@ -231,6 +241,7 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 		expect(metronomeService.isPlaying()).toBe(false);
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
 	} finally {
 		dispose();
 		restoreDialogMethods();
@@ -284,6 +295,55 @@ it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat 
 		tickAt('101:0:0', 2.25);
 		await flushAsync();
 		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+	} finally {
+		dispose();
+		restoreDialogMethods();
+		restoreMatchMedia();
+	}
+});
+
+it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat count until loopStart fires', async () => {
+	const sampler = findSamplerBySource('/audio/metronome/click.wav');
+	sampler.options.onload();
+
+	const restoreMatchMedia = installMatchMediaStub();
+	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
+	const dispose = render(() => <App />, document.body);
+
+	try {
+		await flushAsync();
+		findButton('Start metronome').click();
+		await vi.waitFor(() => {
+			expect(metronomeService.isPlaying()).toBe(true);
+		});
+		await flushAsync();
+
+		refreshAt('100:0:0');
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 1 of 4');
+
+		refreshAt('101:0:0');
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 2 of 4');
+		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+
+		songService.updatePartSignature(DEFAULT_PART_ID, { num: 3, div: 4 });
+
+		refreshAt('102:0:0');
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 3 of 4');
+		expect(beatStates()).toEqual(['is-previous', 'is-previous', 'is-current', 'is-upcoming']);
+
+		transportMock.position = '100:0:0';
+		for (const handler of transportHandlers.loopStart ?? []) {
+			handler();
+		}
+		refreshAt('100:0:0');
+		await flushAsync();
+
+		expect(document.body.textContent).toContain('Beat 1 of 3');
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 	} finally {
 		dispose();
 		restoreDialogMethods();

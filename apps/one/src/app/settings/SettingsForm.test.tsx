@@ -4,7 +4,10 @@ import { render } from 'solid-js/web';
 import { afterEach, expect, it } from 'vitest';
 
 import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
+import { songService } from '../audio/services/Song';
+import { DEFAULT_PART_ID, songPartsService } from '../audio/services/SongParts';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
+import type { FooSignature } from '../audio/types';
 
 import { SettingsForm } from './SettingsForm';
 
@@ -15,8 +18,16 @@ afterEach(() => {
 	dispose = undefined;
 	document.body.innerHTML = '';
 	tempoService.setBpm(DEFAULT_BPM);
+	songService.updatePartSignature(DEFAULT_PART_ID, {
+		num: DEFAULT_SIG_NUM,
+		div: DEFAULT_SIG_DIV,
+	});
 	signatureService.setSignature({ num: DEFAULT_SIG_NUM, div: DEFAULT_SIG_DIV });
 });
+
+function configuredSignature(): FooSignature | undefined {
+	return songPartsService.parts().find(part => part.id === DEFAULT_PART_ID)?.signature;
+}
 
 function renderForm(): void {
 	const root = createContextRoot();
@@ -77,32 +88,34 @@ it('ignores an empty value', () => {
 	expect(tempoService.bpm()).toBe(120);
 });
 
-it('applies a valid numerator', () => {
+it('applies a valid numerator to the configured signature without changing the sounding signature', () => {
 	renderForm();
 	const input = findControl<HTMLInputElement>('Beats per measure');
 	setValue(input, '3');
-	expect(signatureService.num()).toBe(3);
+	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
+	expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
 });
 
-it('ignores unsupported numerators', () => {
+it('ignores unsupported numerators leaving the configured signature unchanged', () => {
 	renderForm();
 	const input = findControl<HTMLInputElement>('Beats per measure');
 	for (const value of ['13', '0', '2.5']) {
 		setValue(input, value);
-		expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
+		expect(configuredSignature()?.num).toBe(DEFAULT_SIG_NUM);
 	}
 });
 
-it('applies a supported beat unit', () => {
+it('applies a supported beat unit to the configured signature without changing the sounding signature', () => {
 	renderForm();
 	const select = findControl<HTMLSelectElement>('Beat unit');
 	select.value = '8';
 	select.dispatchEvent(new Event('change', { bubbles: true }));
-	expect(signatureService.div()).toBe(8);
+	expect(configuredSignature()).toEqual({ num: DEFAULT_SIG_NUM, div: 8 });
+	expect(signatureService.div()).toBe(DEFAULT_SIG_DIV);
 });
 
 it('renders the current signature', () => {
-	signatureService.setSignature({ num: 6, div: 8 });
+	songService.updatePartSignature(DEFAULT_PART_ID, { num: 6, div: 8 });
 	renderForm();
 	const numInput = findControl<HTMLInputElement>('Beats per measure');
 	const divSelect = findControl<HTMLSelectElement>('Beat unit');
