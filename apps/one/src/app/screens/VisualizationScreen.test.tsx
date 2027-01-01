@@ -57,8 +57,8 @@ afterEach(() => {
 	signatureService.setSignature({ num: 4, div: 4 });
 });
 
-function beatStates(): (string | null)[] {
-	return Array.from(document.body.querySelectorAll('[data-flash-beat-spaces] li'), space =>
+function beatStates(container: HTMLElement): (string | null)[] {
+	return Array.from(container.querySelectorAll('[data-flash-beat-spaces] li'), space =>
 		space.getAttribute('data-state'),
 	);
 }
@@ -112,15 +112,51 @@ function findSamplerBySource(source: string) {
 	return sampler;
 }
 
-it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim playback', async () => {
-	contextResumeMock.mockRejectedValueOnce(new Error('startup failed'));
+function loadMetronomeSamples(): ToneSamplerDouble {
+	const sampler = findSamplerBySource('/audio/metronome/click.wav');
+
+	sampler.options.onload();
+
+	return sampler;
+}
+
+async function renderVisualizationApp() {
+	const container = document.createElement('div');
+
+	document.body.append(container);
+
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
+
 	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const dispose = render(() => <App />, container);
+
+	await flushAsync();
+
+	return {
+		container,
+		dispose: () => {
+			dispose();
+			container.remove();
+			restoreDialogMethods();
+			restoreMatchMedia();
+		},
+	};
+}
+
+async function startMetronome(): Promise<void> {
+	findButton('Start metronome').click();
+	await vi.waitFor(() => {
+		expect(metronomeService.isPlaying()).toBe(true);
+	});
+	await flushAsync();
+}
+
+it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim playback', async () => {
+	contextResumeMock.mockRejectedValueOnce(new Error('startup failed'));
+	const { dispose } = await renderVisualizationApp();
 
 	try {
-		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 
@@ -135,8 +171,6 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 		expect(countRepeats('4n')).toBe(1);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
 
@@ -149,19 +183,11 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 	});
 	sampler.options.onload();
 
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { dispose } = await renderVisualizationApp();
 
 	try {
-		await flushAsync();
+		await startMetronome();
 		const startButton = findButton('Start metronome');
-		startButton.click();
-		await vi.waitFor(() => {
-			expect(metronomeService.isPlaying()).toBe(true);
-		});
-		await flushAsync();
 
 		expect(transportBpmMock.value).toBe(100);
 		expect(countRepeats('4n')).toBe(1);
@@ -188,16 +214,11 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 		]);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
 
-it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, one controls region, and no visualisation-mode selector', () => {
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, one controls region, and no visualisation-mode selector', async () => {
+	const { dispose } = await renderVisualizationApp();
 
 	try {
 		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
@@ -209,27 +230,53 @@ it('WHEN the default route mounts it renders one Visualization landmark with one
 		expect(visualizationScreens[0]?.querySelector('[data-visualization-mode]')).toBeNull();
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
+	}
+});
+
+it('WHEN scheduled callbacks fire the flash spaces advance through the beats', async () => {
+	loadMetronomeSamples();
+
+	const { container, dispose } = await renderVisualizationApp();
+
+	try {
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
+
+		await startMetronome();
+
+		tickAt('100:0:0', 1.25);
+		await flushAsync();
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
+
+		tickAt('101:0:0', 1.5);
+		await flushAsync();
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+		]);
+	} finally {
+		dispose();
 	}
 });
 
 it('WHEN Stop is pressed it halts playback and resets the visible beat to one', async () => {
-	const sampler = findSamplerBySource('/audio/metronome/click.wav');
-	sampler.options.onload();
+	loadMetronomeSamples();
 
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { container, dispose } = await renderVisualizationApp();
 
 	try {
-		await flushAsync();
-		findButton('Start metronome').click();
-		await vi.waitFor(() => {
-			expect(metronomeService.isPlaying()).toBe(true);
-		});
-		await flushAsync();
+		await startMetronome();
 
 		tickAt('100:0:0', 1.25);
 		tickAt('101:0:0', 1.5);
@@ -242,78 +289,78 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 		expect(metronomeService.isPlaying()).toBe(false);
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
 
-it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat one keeping them rendered, and restart reuses the same repeat', async () => {
-	const sampler = findSamplerBySource('/audio/metronome/click.wav');
-	sampler.options.onload();
+it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash spaces advance again', async () => {
+	loadMetronomeSamples();
 
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { container, dispose } = await renderVisualizationApp();
 
 	try {
-		await flushAsync();
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
-
-		findButton('Start metronome').click();
-		await vi.waitFor(() => {
-			expect(metronomeService.isPlaying()).toBe(true);
-		});
-		await flushAsync();
+		await startMetronome();
 
 		tickAt('100:0:0', 1.25);
 		await flushAsync();
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
 
 		tickAt('101:0:0', 1.5);
 		await flushAsync();
-		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 
 		findButton('Stop metronome').click();
 		await flushAsync();
 
 		expect(metronomeService.isPlaying()).toBe(false);
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 
-		findButton('Start metronome').click();
-		await vi.waitFor(() => {
-			expect(metronomeService.isPlaying()).toBe(true);
-		});
-		await flushAsync();
+		await startMetronome();
 
 		expect(countRepeats('4n')).toBe(1);
 		tickAt('100:0:0', 2);
 		await flushAsync();
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 		tickAt('101:0:0', 2.25);
 		await flushAsync();
-		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
 
 it('WHEN a signature edit is applied while stopped THEN the display shows the new beat count and pressing Start keeps it', async () => {
-	const sampler = findSamplerBySource('/audio/metronome/click.wav');
-	sampler.options.onload();
+	loadMetronomeSamples();
 
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { container, dispose } = await renderVisualizationApp();
 
 	try {
-		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 
@@ -324,17 +371,13 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Beat 1 of 3');
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 
-		findButton('Start metronome').click();
-		await vi.waitFor(() => {
-			expect(metronomeService.isPlaying()).toBe(true);
-		});
-		await flushAsync();
+		await startMetronome();
 
 		expect(document.body.textContent).toContain('Playing');
 		expect(document.body.textContent).toContain('Beat 1 of 3');
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 
 		tickAt('100:0:0', 1.25);
 		await flushAsync();
@@ -343,30 +386,19 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		tickAt('101:0:0', 1.5);
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 3');
-		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming']);
+		expect(beatStates(container)).toEqual(['is-previous', 'is-current', 'is-upcoming']);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
 
 it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat count until loopStart fires', async () => {
-	const sampler = findSamplerBySource('/audio/metronome/click.wav');
-	sampler.options.onload();
+	loadMetronomeSamples();
 
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { container, dispose } = await renderVisualizationApp();
 
 	try {
-		await flushAsync();
-		findButton('Start metronome').click();
-		await vi.waitFor(() => {
-			expect(metronomeService.isPlaying()).toBe(true);
-		});
-		await flushAsync();
+		await startMetronome();
 
 		refreshAt('100:0:0');
 		await flushAsync();
@@ -375,14 +407,24 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 		refreshAt('101:0:0');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
-		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+		]);
 
 		songService.updatePartSignature(DEFAULT_PART_ID, { num: 3, div: 4 });
 
 		refreshAt('102:0:0');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 3 of 4');
-		expect(beatStates()).toEqual(['is-previous', 'is-previous', 'is-current', 'is-upcoming']);
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+		]);
 
 		transportMock.position = '100:0:0';
 		for (const handler of transportHandlers.loopStart ?? []) {
@@ -392,10 +434,8 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Beat 1 of 3');
-		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
