@@ -21,74 +21,154 @@ vi.mock('tone', async () => {
 	};
 });
 
-it('WHEN App mounts at the default route it renders the heading, Start Button, and Visualization', () => {
+function renderApp() {
+	const container = document.createElement('div');
+
+	document.body.append(container);
+
 	const restoreMatchMedia = installMatchMediaStub();
 	const restoreDialogMethods = installDialogMethodsStub();
+
 	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const dispose = render(() => <App />, container);
+
+	return {
+		container,
+		dispose: () => {
+			dispose();
+			container.remove();
+			restoreDialogMethods();
+			restoreMatchMedia();
+		},
+	};
+}
+
+function findButtonsByAccessibleName(
+	container: HTMLElement,
+	accessibleName: string,
+): HTMLButtonElement[] {
+	return Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter(candidate => {
+		const candidateName = candidate.getAttribute('aria-label') ?? candidate.textContent;
+
+		return candidateName?.trim() === accessibleName;
+	});
+}
+
+function findHeadings(container: HTMLElement): HTMLElement[] {
+	return Array.from(container.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'));
+}
+
+function findLandmarksByAccessibleName(
+	container: HTMLElement,
+	accessibleName: string,
+): HTMLElement[] {
+	return Array.from(container.querySelectorAll<HTMLElement>('main')).filter(
+		candidate => candidate.getAttribute('aria-label') === accessibleName,
+	);
+}
+
+function findBeatSpaces(container: HTMLElement): HTMLElement[] {
+	const region = container.querySelector('section[aria-label="Beat spaces"]');
+
+	return region === null ? [] : Array.from(region.querySelectorAll<HTMLElement>('li'));
+}
+
+async function flushAsync(): Promise<void> {
+	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+}
+
+it('WHEN App mounts at the default route THEN it renders exactly one heading', () => {
+	const { container, dispose } = renderApp();
 
 	try {
-		const headings = document.body.querySelectorAll('h1');
-		const proofButtons = Array.from(document.body.querySelectorAll('button')).filter(
-			button => button.textContent?.trim() === 'Start metronome',
-		);
-		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
-		const beatSpaces = document.body.querySelectorAll('[data-flash-beat-spaces] li');
+		const headings = findHeadings(container);
 
-		expect(window.location.pathname).toBe('/');
 		expect(headings).toHaveLength(1);
 		expect(headings[0]?.textContent).toBe('Metro One');
-		expect(proofButtons).toHaveLength(1);
-		expect(visualizationScreens).toHaveLength(1);
-		expect(beatSpaces).toHaveLength(4);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
+	}
+});
+
+it('WHEN App mounts at the default route THEN it renders one Start metronome control', () => {
+	const { container, dispose } = renderApp();
+
+	try {
+		const startButtons = findButtonsByAccessibleName(container, 'Start metronome');
+
+		expect(startButtons).toHaveLength(1);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN App mounts at the default route THEN the location is / and a Visualization landmark is rendered', () => {
+	const { container, dispose } = renderApp();
+
+	try {
+		const visualizationLandmarks = findLandmarksByAccessibleName(container, 'Visualization');
+
+		expect(window.location.pathname).toBe('/');
+		expect(visualizationLandmarks).toHaveLength(1);
+		expect(visualizationLandmarks[0]?.getAttribute('aria-label')).toBe('Visualization');
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN App mounts at the default route THEN it renders the default four beat spaces', () => {
+	const { container, dispose } = renderApp();
+
+	try {
+		expect(findBeatSpaces(container)).toHaveLength(4);
+	} finally {
+		dispose();
 	}
 });
 
 it('WHEN Settings is opened and closed it preserves the Visualization screen', async () => {
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { container, dispose } = renderApp();
 
 	try {
-		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
-		const headings = document.body.querySelectorAll('h1');
-		const buttons = document.body.querySelectorAll('button');
+		const visualizationLandmarks = findLandmarksByAccessibleName(container, 'Visualization');
+		const headings = findHeadings(container);
+		const buttons = container.querySelectorAll('button');
 		const buttonNames = Array.from(buttons, button => button.textContent?.trim() ?? '');
-		const settingsTriggers = Array.from(buttons).filter(
-			button => button.textContent?.trim() === 'Settings',
-		);
-		const aboutTriggers = Array.from(buttons).filter(
-			button => button.textContent?.trim() === 'About',
-		);
+		const settingsTriggers = findButtonsByAccessibleName(container, 'Settings');
+		const aboutTriggers = findButtonsByAccessibleName(container, 'About');
 
-		expect(visualizationScreens).toHaveLength(1);
-		expect(visualizationScreens[0]?.querySelector('[data-flash-beat-spaces]')).not.toBeNull();
-		expect(visualizationScreens[0]?.querySelector('[data-flash-controls]')).not.toBeNull();
-		expect(Array.from(headings, heading => heading.textContent)).toEqual(['Metro One']);
+		expect(visualizationLandmarks).toHaveLength(1);
+		expect(
+			visualizationLandmarks[0]?.querySelector('section[aria-label="Beat spaces"]'),
+		).not.toBeNull();
+		expect(
+			visualizationLandmarks[0]?.querySelector('section[aria-label="Controls"]'),
+		).not.toBeNull();
+		expect(headings).toHaveLength(1);
+		expect(headings[0]?.textContent).toBe('Metro One');
 		expect(buttonNames).toEqual(['Start metronome', 'Stop metronome', 'About', 'Settings']);
 		expect(settingsTriggers).toHaveLength(1);
 		expect(aboutTriggers).toHaveLength(1);
 		expect(settingsTriggers[0]?.getAttribute('aria-haspopup')).toBe('dialog');
 		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
-		expect(document.body.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
+		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
 
 		settingsTriggers[0]?.focus();
 		settingsTriggers[0]?.click();
+		await flushAsync();
 
 		const settingsDialogs =
-			document.body.querySelectorAll<HTMLDialogElement>('dialog[aria-labelledby]');
+			container.querySelectorAll<HTMLDialogElement>('dialog[aria-labelledby]');
+		const settingsDialog = settingsDialogs[0];
+
 		expect(settingsDialogs).toHaveLength(1);
-		expect(settingsDialogs[0]?.open).toBe(true);
+		expect(settingsDialog?.open).toBe(true);
 		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('true');
-		const settingsTitle = settingsDialogs[0]?.querySelector('[id]');
+		const settingsTitle = settingsDialog?.querySelector('[id]');
 		expect(settingsTitle?.textContent?.trim()).toBe('Settings');
-		expect(settingsDialogs[0]?.getAttribute('aria-labelledby')).toBe(settingsTitle?.id);
-		const dialogLabels = Array.from(settingsDialogs[0]?.querySelectorAll('label') ?? []);
+		expect(settingsDialog?.getAttribute('aria-labelledby')).toBe(settingsTitle?.id);
+		const dialogLabels = Array.from(settingsDialog?.querySelectorAll('label') ?? []);
 		const tempoLabel = dialogLabels.find(label => label.textContent?.trim() === 'Tempo (BPM)');
 		expect(tempoLabel).toBeDefined();
 		const tempoInput =
@@ -99,64 +179,54 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		const divLabel = dialogLabels.find(label => label.textContent?.trim() === 'Beat unit');
 		expect(divLabel).toBeDefined();
 
-		const closeButtons = Array.from(settingsDialogs[0]?.querySelectorAll('button') ?? []).filter(
-			button => button.textContent?.trim() === 'Close',
-		);
+		const closeButtons =
+			settingsDialog === undefined ? [] : findButtonsByAccessibleName(settingsDialog, 'Close');
+
 		expect(closeButtons).toHaveLength(1);
 		closeButtons[0]?.click();
-		await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+		await flushAsync();
 
-		expect(document.body.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
+		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
 		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
 		expect(document.activeElement).toBe(settingsTriggers[0]);
-		expect(document.body.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
+		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(1);
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
 
 it('WHEN About is selected it renders at /about and returns to Visualization at /', async () => {
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, document.body);
+	const { container, dispose } = renderApp();
 
 	try {
-		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
-		const aboutButtons = Array.from(document.body.querySelectorAll('button')).filter(
-			button => button.textContent?.trim() === 'About',
-		);
+		const aboutButtons = findButtonsByAccessibleName(container, 'About');
 
 		expect(window.location.pathname).toBe('/');
-		expect(visualizationScreens).toHaveLength(1);
+		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(1);
 		expect(aboutButtons).toHaveLength(1);
 		aboutButtons[0]?.click();
-		await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+		await flushAsync();
 
-		const aboutScreens = document.body.querySelectorAll('main[aria-label="About"]');
-		const aboutHeadings = Array.from(document.body.querySelectorAll('h1')).filter(
-			heading => heading.textContent?.trim() === 'About Metro One',
-		);
-		const returnButtons = Array.from(document.body.querySelectorAll('button')).filter(
-			button => button.textContent?.trim() === 'Back to Visualization',
-		);
+		const aboutLandmarks = findLandmarksByAccessibleName(container, 'About');
+		const aboutHeadings = findHeadings(container);
+		const returnButtons = findButtonsByAccessibleName(container, 'Back to Visualization');
 
 		expect(window.location.pathname).toBe('/about');
-		expect(aboutScreens).toHaveLength(1);
+		expect(aboutLandmarks).toHaveLength(1);
 		expect(aboutHeadings).toHaveLength(1);
-		expect(aboutScreens[0]?.textContent).toContain('Metro One is a metronome application.');
+		expect(aboutHeadings[0]?.textContent).toBe('About Metro One');
+		expect(aboutLandmarks[0]?.textContent).toContain('Metro One is a metronome application.');
 		expect(returnButtons).toHaveLength(1);
 		returnButtons[0]?.click();
-		await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+		await flushAsync();
+
+		const visualizationHeadings = findHeadings(container);
 
 		expect(window.location.pathname).toBe('/');
-		expect(document.body.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
-		expect(document.body.querySelectorAll('h1')[0]?.textContent).toBe('Metro One');
+		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(1);
+		expect(visualizationHeadings).toHaveLength(1);
+		expect(visualizationHeadings[0]?.textContent).toBe('Metro One');
 	} finally {
 		dispose();
-		restoreDialogMethods();
-		restoreMatchMedia();
 	}
 });
