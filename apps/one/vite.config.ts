@@ -30,7 +30,7 @@ export default defineConfig({
 				'src/providers/**/*.ts',
 				'src/providers/**/*.tsx',
 			],
-			exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/test/**'],
+			exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/test/**', 'src/**/types.ts'],
 		},
 	},
 });
