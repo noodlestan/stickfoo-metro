@@ -1,4 +1,4 @@
-@layer reset, composables, theme, lib, app, dev-tools;
+@layer reset, composables, theme, lib, app;
 
 @layer theme {
   @layer standard;

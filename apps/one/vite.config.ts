@@ -8,7 +8,6 @@ export default defineConfig({
 			'@no-comply/solid-accessibility',
 			'@no-comply/solid-composables',
 			'@no-comply/solid-contexts',
-			'@no-comply/solid-dev-tools',
 			'@no-comply/solid-primitives',
 			'@no-comply/standard-ui',
 		],

@@ -10,7 +10,6 @@ import {
 	useSettings,
 	useSystemContext,
 } from '@no-comply/solid-contexts';
-import { DebugStyles } from '@no-comply/solid-dev-tools';
 import {
 	STANDARD_UI_SETTINGS,
 	STANDARD_UI_SETTINGS_GROUPS,
@@ -36,7 +35,6 @@ export const UIRootProvider: ParentComponent<UIRootProviderProps> = props => {
 	return (
 		<>
 			<ThemeStandard />
-			<DebugStyles />
 			<ContextRootProvider root={root}>
 				<ModeContextProvider context={modeContext}>
 					<ThemeContextProvider context={themeContext}>
