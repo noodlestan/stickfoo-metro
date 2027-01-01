@@ -1,3 +1,2 @@
-.coverage/
-env.d.ts
+coverage/
 dist/

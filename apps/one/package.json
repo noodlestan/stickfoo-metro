@@ -27,14 +27,14 @@
     }
   ],
   "engines": {
-    "node": ">=22"
+    "node": "^24.0.0"
   },
   "type": "module",
   "sideEffects": false,
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
-    "start": "vite build && vite preview",
+    "start": "npm run build && npm run preview",
     "lint": "prettier . -c && eslint . && tsc --noEmit",
     "lint:fix": "prettier . -c --write && eslint . --fix",
     "build": "vite build",

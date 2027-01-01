@@ -18,9 +18,11 @@ Monorepo containing the Stickfoo Metro application packages and source code.
 
 - **$** `npm run turbo build` — Build all packages.
 - **$** `npm run turbo test` — Run tests in all packages.
-- **$** `npm run turbo lint` — Lint all packages (Prettier + ESLint).
+- **$** `npm run turbo lint` — Lint all packages (app: Prettier + ESLint + type-check).
+- **$** `npm run lint` — Root Prettier check only.
 - **$** `npm run ci` — Run all CI scripts in all packages.
 - **$** `npm run peer:check` — Enforce Noodlestan Commons conventions.
+- **$** App commands run from `apps/one`: `npm run dev`, `npm run build`, `npm run preview`, and `npm run start` (`start` builds first, then previews).
 
 ## License
 
