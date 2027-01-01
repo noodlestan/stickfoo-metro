@@ -93,7 +93,6 @@ function makeMetronomeService(options: { bpm?: number } = {}) {
 	});
 	const metronomeService = createMetronomeService({
 		toneService: createToneService(),
-		tempoService,
 		signatureService,
 		samplerService,
 		transportService,
@@ -308,4 +307,21 @@ it('WHEN playback stops it unschedules so further ticks record no sampler calls'
 	expect(sampler.triggerAttackReleaseCalls).toEqual([
 		{ note: 'C1', duration: '4n', scheduledTime: 1, velocity: 1 },
 	]);
+});
+
+it('WHEN transport time is beyond the sounding numerator THEN currentBeat returns the numerator', () => {
+	const { metronomeService, signatureService } = makeMetronomeService();
+
+	signatureService.setSignature({ num: 2, div: 4 });
+
+	transportMock.position = '103:0:0';
+	const uiTick = scheduledRepeats.find(candidate => candidate.interval === '32n');
+
+	if (uiTick === undefined) {
+		throw new Error('Expected a 32n repeat to drive transport time.');
+	}
+
+	uiTick.callback(0);
+
+	expect(metronomeService.currentBeat()).toBe(2);
 });

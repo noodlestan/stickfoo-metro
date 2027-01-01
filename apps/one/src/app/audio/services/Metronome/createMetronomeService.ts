@@ -56,7 +56,7 @@ export function createMetronomeService(
 	const currentBeat = (): number => {
 		const t = transportService.time();
 
-		return t.measure < 0 ? 1 : t.beat + 1;
+		return t.measure < 0 ? 1 : Math.min(t.beat + 1, signatureService.num());
 	};
 
 	return {

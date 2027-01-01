@@ -2,7 +2,6 @@ import { createRoot } from 'solid-js';
 
 import { samplerService } from '../Sampler';
 import { signatureService } from '../Signature';
-import { tempoService } from '../Tempo';
 import { toneService } from '../Tone';
 import { transportService } from '../Transport';
 
@@ -14,7 +13,6 @@ export type { MetronomeService, MetronomeServiceDependencies } from './types';
 export const metronomeService = createRoot(() =>
 	createMetronomeService({
 		toneService,
-		tempoService,
 		signatureService,
 		samplerService,
 		transportService,
