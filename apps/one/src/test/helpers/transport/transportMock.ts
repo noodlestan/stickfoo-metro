@@ -24,8 +24,6 @@ export const drawMock = {
 	}),
 };
 
-export const getDrawMock = vi.fn(() => drawMock);
-
 /** @mocks Tone Transport from `tone` */
 export const transportMock = {
 	bpm: transportBpmMock,

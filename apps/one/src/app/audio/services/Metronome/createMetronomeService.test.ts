@@ -2,11 +2,17 @@ import type { Sampler } from 'tone';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { ToneSamplerDouble } from '../../../../test/helpers/sampler/ToneSamplerDouble';
+import { createRecordingSamplerDoubleClass } from '../../../../test/helpers/sampler/createRecordingSamplerDoubleClass';
+import { makeDefaultTimelineFixture } from '../../../../test/helpers/timeline/makeTimelineFixture';
 import { contextResumeMock } from '../../../../test/helpers/tone/contextResumeMock';
-import { scheduledRepeats } from '../../../../test/helpers/transport/scheduledRepeats';
+import {
+	getLoopStartHandler,
+	getRepeatCallback,
+	tickAt,
+} from '../../../../test/helpers/transport/getRepeatCallback';
+import { resetTransportMock } from '../../../../test/helpers/transport/resetTransportMock';
 import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
-import { transportHandlers, transportMock } from '../../../../test/helpers/transport/transportMock';
-import type { FooMeasure, TimelineTrack } from '../../types';
+import { transportMock } from '../../../../test/helpers/transport/transportMock';
 import { createSamplerService } from '../Sampler';
 import { createSignatureService } from '../Signature';
 import { createTempoService } from '../Tempo';
@@ -18,12 +24,7 @@ import { createMetronomeService } from './index';
 
 const samplerMocks: ToneSamplerDouble[] = [];
 
-class RecordingSamplerDouble extends ToneSamplerDouble {
-	constructor(sampleMap: Record<string, string | AudioBuffer>, options: { onload: () => void }) {
-		super(sampleMap, options);
-		samplerMocks.push(this);
-	}
-}
+const RecordingSamplerDouble = createRecordingSamplerDoubleClass(samplerMocks);
 
 function createSamplerServiceDouble() {
 	return createSamplerService({ Sampler: RecordingSamplerDouble as unknown as typeof Sampler });
@@ -47,32 +48,8 @@ vi.mock('tone', async () => {
 	};
 });
 
-function makeMeasureFixture(overrides: Partial<FooMeasure> = {}): FooMeasure {
-	return {
-		index: 0,
-		part: 'metro',
-		signature: { num: 4, div: 4 },
-		beats: 4,
-		startBeat: 100,
-		partIndex: 0,
-		arrangementIndex: 0,
-		repeat: 1,
-		...overrides,
-	};
-}
-
-function makeTimelineFixture(): TimelineTrack {
-	return {
-		measures: [
-			makeMeasureFixture(),
-			makeMeasureFixture({ index: 1, startBeat: 104, beats: 4, end: true }),
-		],
-		offset: 0,
-	};
-}
-
 function createTimelineServiceDouble(): TimelineService {
-	const timeline = makeTimelineFixture();
+	const timeline = makeDefaultTimelineFixture();
 
 	return { createTimelineTrack: () => timeline };
 }
@@ -111,48 +88,15 @@ function getMetronomeSampler(): ToneSamplerDouble {
 	return sampler;
 }
 
-function getTickCallback(): (scheduledTime: number) => void {
-	const repeat = scheduledRepeats.find(candidate => candidate.interval === '4n');
-
-	if (repeat === undefined) {
-		throw new Error('Expected a 4n repeat to tick the transport.');
-	}
-
-	return repeat.callback;
-}
-
-function tickAt(position: string, currentTime: number): void {
-	transportMock.position = position;
-	getTickCallback()(currentTime);
-}
-
 function fireLoopStart(): void {
-	const handlers = transportHandlers.loopStart ?? [];
-	const handler = handlers[0];
-
-	if (handler === undefined) {
-		throw new Error('Expected a loopStart handler to be registered.');
-	}
-
 	transportMock.position = '100:0:0';
-	handler(1, 60);
+	getLoopStartHandler()(1, 60);
 }
 
 beforeEach(() => {
 	vi.clearAllMocks();
 	samplerMocks.length = 0;
-	scheduledRepeats.length = 0;
-
-	for (const event of Object.keys(transportHandlers)) {
-		delete transportHandlers[event];
-	}
-
-	transportMock.position = '100:0:0';
-	transportMock.loop = false;
-	transportMock.loopStart = '0:0:0';
-	transportMock.loopEnd = '0:0:0';
-	transportMock.timeSignature = 4;
-	transportBpmMock.value = 120;
+	resetTransportMock({ resetBpm: true });
 });
 
 it('WHEN the service is created it is stopped at beat one without unlocking Tone or starting the transport', () => {
@@ -315,13 +259,7 @@ it('WHEN transport time is beyond the sounding numerator THEN currentBeat return
 	signatureService.setSignature({ num: 2, div: 4 });
 
 	transportMock.position = '103:0:0';
-	const uiTick = scheduledRepeats.find(candidate => candidate.interval === '32n');
-
-	if (uiTick === undefined) {
-		throw new Error('Expected a 32n repeat to drive transport time.');
-	}
-
-	uiTick.callback(0);
+	getRepeatCallback('32n')(0);
 
 	expect(metronomeService.currentBeat()).toBe(2);
 });

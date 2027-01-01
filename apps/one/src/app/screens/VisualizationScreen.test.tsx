@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import App from '../../app';
-import { installDialogMethodsStub } from '../../test/helpers/browser/installDialogMethodsStub';
-import { installMatchMediaStub } from '../../test/helpers/browser/installMatchMediaStub';
+import { findButtonByAccessibleName } from '../../test/helpers/browser/findButtonByAccessibleName';
+import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
+import { flushAsync } from '../../test/helpers/browser/flushAsync';
+import { renderApplication } from '../../test/helpers/browser/renderApplication';
+import { setInputValue } from '../../test/helpers/browser/setInputValue';
 import { ToneSamplerDouble } from '../../test/helpers/sampler/ToneSamplerDouble';
 import { contextResumeMock } from '../../test/helpers/tone/contextResumeMock';
+import { refreshAt, tickAt } from '../../test/helpers/transport/getRepeatCallback';
+import { resetTransportMock } from '../../test/helpers/transport/resetTransportMock';
 import { scheduledRepeats } from '../../test/helpers/transport/scheduledRepeats';
 import { transportBpmMock } from '../../test/helpers/transport/transportBpmMock';
 import { transportHandlers, transportMock } from '../../test/helpers/transport/transportMock';
@@ -20,18 +23,15 @@ const samplerRegistry = vi.hoisted((): { instances: ToneSamplerDouble[] } => ({ 
 const transportStartMock = vi.mocked(transportMock.start);
 
 vi.mock('tone', async () => {
-	const [samplerDoubles, toneMocks, transportMocks] = await Promise.all([
-		import('../../test/helpers/sampler/ToneSamplerDouble'),
+	const [toneMocks, transportMocks, recordingSamplerFactories] = await Promise.all([
 		import('../../test/helpers/tone/contextMock'),
 		import('../../test/helpers/transport/transportMock'),
+		import('../../test/helpers/sampler/createRecordingSamplerDoubleClass'),
 	]);
 
-	class RecordingSamplerDouble extends samplerDoubles.ToneSamplerDouble {
-		constructor(...args: ConstructorParameters<typeof samplerDoubles.ToneSamplerDouble>) {
-			super(...args);
-			samplerRegistry.instances.push(this);
-		}
-	}
+	const RecordingSamplerDouble = recordingSamplerFactories.createRecordingSamplerDoubleClass(
+		samplerRegistry.instances,
+	);
 
 	return {
 		context: toneMocks.contextMock,
@@ -43,13 +43,10 @@ vi.mock('tone', async () => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	transportMock.position = '100:0:0';
-	transportMock.loop = false;
-	transportMock.loopStart = '0:0:0';
-	transportMock.loopEnd = '0:0:0';
-	transportMock.timeSignature = 4;
 	// The singleton tempo effect applies the default BPM at import; do not
 	// reset the BPM mock here or nothing re-applies it before the Start test.
+	// The singleton's scheduled repeats/handlers likewise stay registered.
+	resetTransportMock({ clearScheduledRepeats: false });
 });
 
 afterEach(() => {
@@ -94,63 +91,6 @@ function findSettingsDialog(container: HTMLElement): HTMLDialogElement {
 	return dialog;
 }
 
-function findLabelledControl<T extends HTMLElement>(root: HTMLElement, labelText: string): T {
-	const label = Array.from(root.querySelectorAll('label')).find(
-		candidate => candidate.textContent?.trim() === labelText,
-	);
-	const control = label?.htmlFor === undefined ? null : document.getElementById(label.htmlFor);
-
-	if (control === null) {
-		throw new Error(`Expected the ${labelText} control to be rendered.`);
-	}
-
-	return control as T;
-}
-
-function findButtonByAccessibleName(root: HTMLElement, accessibleName: string): HTMLButtonElement {
-	const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(candidate => {
-		const candidateName = candidate.getAttribute('aria-label') ?? candidate.textContent;
-
-		return candidateName?.trim() === accessibleName;
-	});
-
-	if (button === undefined) {
-		throw new Error(`Expected a "${accessibleName}" button to be rendered.`);
-	}
-
-	return button;
-}
-
-function setInputValue(input: HTMLInputElement, value: string): void {
-	input.value = value;
-	input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-async function flushAsync(): Promise<void> {
-	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
-	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
-}
-
-function getRepeatCallback(interval: string): (scheduledTime: number) => void {
-	const repeat = scheduledRepeats.filter(candidate => candidate.interval === interval).at(-1);
-
-	if (repeat === undefined) {
-		throw new Error(`Expected a scheduled repeat for interval "${interval}".`);
-	}
-
-	return repeat.callback;
-}
-
-function tickAt(position: string, scheduledTime: number): void {
-	transportMock.position = position;
-	getRepeatCallback('4n')(scheduledTime);
-}
-
-function refreshAt(position: string): void {
-	transportMock.position = position;
-	getRepeatCallback('32n')(0);
-}
-
 function countRepeats(interval: string): number {
 	return scheduledRepeats.filter(candidate => candidate.interval === interval).length;
 }
@@ -173,30 +113,6 @@ function loadMetronomeSamples(): ToneSamplerDouble {
 	return sampler;
 }
 
-async function renderVisualizationApp() {
-	const container = document.createElement('div');
-
-	document.body.append(container);
-
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, container);
-
-	await flushAsync();
-
-	return {
-		container,
-		dispose: () => {
-			dispose();
-			container.remove();
-			restoreDialogMethods();
-			restoreMatchMedia();
-		},
-	};
-}
-
 async function startMetronome(): Promise<void> {
 	findButton('Start metronome').click();
 	await vi.waitFor(() => {
@@ -207,7 +123,7 @@ async function startMetronome(): Promise<void> {
 
 it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim playback', async () => {
 	contextResumeMock.mockRejectedValueOnce(new Error('startup failed'));
-	const { dispose } = await renderVisualizationApp();
+	const { dispose } = await renderApplication();
 
 	try {
 		expect(document.body.textContent).toContain('Beat 1 of 4');
@@ -236,7 +152,7 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 	});
 	sampler.options.onload();
 
-	const { dispose } = await renderVisualizationApp();
+	const { dispose } = await renderApplication();
 
 	try {
 		await startMetronome();
@@ -250,7 +166,7 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 		await flushAsync();
 		expect(countRepeats('4n')).toBe(1);
 
-		tickAt('100:0:0', 1.25);
+		tickAt('100:0:0', 1.25, 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Playing');
@@ -258,7 +174,7 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 			{ note: 'C1', duration: '4n', scheduledTime: 1.25, velocity: 1 },
 		]);
 
-		tickAt('101:0:0', 1.5);
+		tickAt('101:0:0', 1.5, 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
 		expect(sampler.triggerAttackReleaseCalls).toEqual([
@@ -271,7 +187,7 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 });
 
 it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, one controls region, and no visualisation-mode selector', async () => {
-	const { dispose } = await renderVisualizationApp();
+	const { dispose } = await renderApplication();
 
 	try {
 		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
@@ -289,7 +205,7 @@ it('WHEN the default route mounts it renders one Visualization landmark with one
 it('WHEN scheduled callbacks fire the flash spaces advance through the beats', async () => {
 	loadMetronomeSamples();
 
-	const { container, dispose } = await renderVisualizationApp();
+	const { container, dispose } = await renderApplication();
 
 	try {
 		expect(beatStates(container)).toEqual([
@@ -301,7 +217,7 @@ it('WHEN scheduled callbacks fire the flash spaces advance through the beats', a
 
 		await startMetronome();
 
-		tickAt('100:0:0', 1.25);
+		tickAt('100:0:0', 1.25, 'last');
 		await flushAsync();
 		expect(beatStates(container)).toEqual([
 			'is-current',
@@ -310,7 +226,7 @@ it('WHEN scheduled callbacks fire the flash spaces advance through the beats', a
 			'is-upcoming',
 		]);
 
-		tickAt('101:0:0', 1.5);
+		tickAt('101:0:0', 1.5, 'last');
 		await flushAsync();
 		expect(beatStates(container)).toEqual([
 			'is-previous',
@@ -326,13 +242,13 @@ it('WHEN scheduled callbacks fire the flash spaces advance through the beats', a
 it('WHEN Stop is pressed it halts playback and resets the visible beat to one', async () => {
 	loadMetronomeSamples();
 
-	const { container, dispose } = await renderVisualizationApp();
+	const { container, dispose } = await renderApplication();
 
 	try {
 		await startMetronome();
 
-		tickAt('100:0:0', 1.25);
-		tickAt('101:0:0', 1.5);
+		tickAt('100:0:0', 1.25, 'last');
+		tickAt('101:0:0', 1.5, 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
 
@@ -356,15 +272,15 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash spaces advance again', async () => {
 	loadMetronomeSamples();
 
-	const { container, dispose } = await renderVisualizationApp();
+	const { container, dispose } = await renderApplication();
 
 	try {
 		await startMetronome();
 
-		tickAt('100:0:0', 1.25);
+		tickAt('100:0:0', 1.25, 'last');
 		await flushAsync();
 
-		tickAt('101:0:0', 1.5);
+		tickAt('101:0:0', 1.5, 'last');
 		await flushAsync();
 		expect(beatStates(container)).toEqual([
 			'is-previous',
@@ -387,7 +303,7 @@ it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash
 		await startMetronome();
 
 		expect(countRepeats('4n')).toBe(1);
-		tickAt('100:0:0', 2);
+		tickAt('100:0:0', 2, 'last');
 		await flushAsync();
 		expect(beatStates(container)).toEqual([
 			'is-current',
@@ -395,7 +311,7 @@ it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash
 			'is-upcoming',
 			'is-upcoming',
 		]);
-		tickAt('101:0:0', 2.25);
+		tickAt('101:0:0', 2.25, 'last');
 		await flushAsync();
 		expect(beatStates(container)).toEqual([
 			'is-previous',
@@ -411,7 +327,7 @@ it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash
 it('WHEN a signature edit is applied while stopped THEN the display shows the new beat count and pressing Start keeps it', async () => {
 	loadMetronomeSamples();
 
-	const { container, dispose } = await renderVisualizationApp();
+	const { container, dispose } = await renderApplication();
 
 	try {
 		expect(document.body.textContent).toContain('Beat 1 of 4');
@@ -432,11 +348,11 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		expect(document.body.textContent).toContain('Beat 1 of 3');
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 
-		tickAt('100:0:0', 1.25);
+		tickAt('100:0:0', 1.25, 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 3');
 
-		tickAt('101:0:0', 1.5);
+		tickAt('101:0:0', 1.5, 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 3');
 		expect(beatStates(container)).toEqual(['is-previous', 'is-current', 'is-upcoming']);
@@ -448,16 +364,16 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat count until loopStart fires', async () => {
 	loadMetronomeSamples();
 
-	const { container, dispose } = await renderVisualizationApp();
+	const { container, dispose } = await renderApplication();
 
 	try {
 		await startMetronome();
 
-		refreshAt('100:0:0');
+		refreshAt('100:0:0', 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 
-		refreshAt('101:0:0');
+		refreshAt('101:0:0', 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
 		expect(beatStates(container)).toEqual([
@@ -469,7 +385,7 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 
 		songService.updatePartSignature(DEFAULT_PART_ID, { num: 3, div: 4 });
 
-		refreshAt('102:0:0');
+		refreshAt('102:0:0', 'last');
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 3 of 4');
 		expect(beatStates(container)).toEqual([
@@ -483,7 +399,7 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 		for (const handler of transportHandlers.loopStart ?? []) {
 			handler(1, 60);
 		}
-		refreshAt('100:0:0');
+		refreshAt('100:0:0', 'last');
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Beat 1 of 3');
@@ -494,7 +410,7 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 });
 
 it('WHEN Settings is opened while stopped THEN editing beats per measure and tempo reaches the services and the Flash beat spaces', async () => {
-	const { container, dispose } = await renderVisualizationApp();
+	const { container, dispose } = await renderApplication();
 
 	try {
 		expect(metronomeService.isPlaying()).toBe(false);

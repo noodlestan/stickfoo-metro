@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { render } from 'solid-js/web';
 import { expect, it, vi } from 'vitest';
 
-import App from './app';
-import { installDialogMethodsStub } from './test/helpers/browser/installDialogMethodsStub';
-import { installMatchMediaStub } from './test/helpers/browser/installMatchMediaStub';
+import { findButtonsByAccessibleName } from './test/helpers/browser/findButtonByAccessibleName';
+import { flushAsync } from './test/helpers/browser/flushAsync';
+import { renderApplication } from './test/helpers/browser/renderApplication';
 
 vi.mock('tone', async () => {
 	const [samplerMocks, toneMocks, transportMocks] = await Promise.all([
@@ -20,39 +19,6 @@ vi.mock('tone', async () => {
 		getTransport: () => transportMocks.transportMock,
 	};
 });
-
-function renderApp() {
-	const container = document.createElement('div');
-
-	document.body.append(container);
-
-	const restoreMatchMedia = installMatchMediaStub();
-	const restoreDialogMethods = installDialogMethodsStub();
-
-	window.history.replaceState(null, '', '/');
-	const dispose = render(() => <App />, container);
-
-	return {
-		container,
-		dispose: () => {
-			dispose();
-			container.remove();
-			restoreDialogMethods();
-			restoreMatchMedia();
-		},
-	};
-}
-
-function findButtonsByAccessibleName(
-	container: HTMLElement,
-	accessibleName: string,
-): HTMLButtonElement[] {
-	return Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter(candidate => {
-		const candidateName = candidate.getAttribute('aria-label') ?? candidate.textContent;
-
-		return candidateName?.trim() === accessibleName;
-	});
-}
 
 function findHeadings(container: HTMLElement): HTMLElement[] {
 	return Array.from(container.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'));
@@ -73,13 +39,8 @@ function findBeatSpaces(container: HTMLElement): HTMLElement[] {
 	return region === null ? [] : Array.from(region.querySelectorAll<HTMLElement>('li'));
 }
 
-async function flushAsync(): Promise<void> {
-	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
-	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
-}
-
-it('WHEN App mounts at the default route THEN it renders exactly one heading', () => {
-	const { container, dispose } = renderApp();
+it('WHEN App mounts at the default route THEN it renders exactly one heading', async () => {
+	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
 		const headings = findHeadings(container);
@@ -91,8 +52,8 @@ it('WHEN App mounts at the default route THEN it renders exactly one heading', (
 	}
 });
 
-it('WHEN App mounts at the default route THEN it renders one Start metronome control', () => {
-	const { container, dispose } = renderApp();
+it('WHEN App mounts at the default route THEN it renders one Start metronome control', async () => {
+	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
 		const startButtons = findButtonsByAccessibleName(container, 'Start metronome');
@@ -103,8 +64,8 @@ it('WHEN App mounts at the default route THEN it renders one Start metronome con
 	}
 });
 
-it('WHEN App mounts at the default route THEN the location is / and a Visualization landmark is rendered', () => {
-	const { container, dispose } = renderApp();
+it('WHEN App mounts at the default route THEN the location is / and a Visualization landmark is rendered', async () => {
+	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
 		const visualizationLandmarks = findLandmarksByAccessibleName(container, 'Visualization');
@@ -117,8 +78,8 @@ it('WHEN App mounts at the default route THEN the location is / and a Visualizat
 	}
 });
 
-it('WHEN App mounts at the default route THEN it renders the default four beat spaces', () => {
-	const { container, dispose } = renderApp();
+it('WHEN App mounts at the default route THEN it renders the default four beat spaces', async () => {
+	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
 		expect(findBeatSpaces(container)).toHaveLength(4);
@@ -128,7 +89,7 @@ it('WHEN App mounts at the default route THEN it renders the default four beat s
 });
 
 it('WHEN Settings is opened and closed it preserves the Visualization screen', async () => {
-	const { container, dispose } = renderApp();
+	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
 		const visualizationLandmarks = findLandmarksByAccessibleName(container, 'Visualization');
@@ -196,7 +157,7 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 });
 
 it('WHEN About is selected it renders at /about and returns to Visualization at /', async () => {
-	const { container, dispose } = renderApp();
+	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
 		const aboutButtons = findButtonsByAccessibleName(container, 'About');

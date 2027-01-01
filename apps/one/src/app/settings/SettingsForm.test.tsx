@@ -3,6 +3,8 @@ import { ContextRootProvider, createContextRoot } from '@no-comply/solid-context
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
+import { setInputValue, setSelectValue } from '../../test/helpers/browser/setInputValue';
 import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
 import { songService } from '../audio/services/Song';
 import { DEFAULT_PART_ID, songPartsService } from '../audio/services/SongParts';
@@ -50,62 +52,41 @@ function renderForm(): void {
 	);
 }
 
-function findControl<T extends HTMLElement>(labelText: string): T {
-	const label = Array.from(document.querySelectorAll('label')).find(
-		candidate => candidate.textContent?.trim() === labelText,
-	);
-	const control = label?.htmlFor === undefined ? null : document.getElementById(label.htmlFor);
-	if (control === null) {
-		throw new Error(`Expected the ${labelText} control to be rendered.`);
-	}
-	return control as T;
-}
-
-function setValue(input: HTMLInputElement, value: string): void {
-	input.value = value;
-	input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function setSelectValue(select: HTMLSelectElement, value: string): void {
-	select.value = value;
-	select.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
 it('renders the current tempo', () => {
 	tempoService.setBpm(140);
 	renderForm();
-	const input = findControl<HTMLInputElement>('Tempo (BPM)');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
 	expect(input.value).toBe('140');
 });
 
 it('applies a valid tempo', () => {
 	renderForm();
-	const input = findControl<HTMLInputElement>('Tempo (BPM)');
-	setValue(input, '140');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+	setInputValue(input, '140');
 	expect(tempoService.bpm()).toBe(140);
 });
 
 it('clamps tempos below and above the MVP range', () => {
 	renderForm();
-	const input = findControl<HTMLInputElement>('Tempo (BPM)');
-	setValue(input, '10');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+	setInputValue(input, '10');
 	expect(tempoService.bpm()).toBe(MIN_BPM);
-	setValue(input, '999');
+	setInputValue(input, '999');
 	expect(tempoService.bpm()).toBe(MAX_BPM);
 });
 
 it('ignores an empty value', () => {
 	tempoService.setBpm(120);
 	renderForm();
-	const input = findControl<HTMLInputElement>('Tempo (BPM)');
-	setValue(input, '');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+	setInputValue(input, '');
 	expect(tempoService.bpm()).toBe(120);
 });
 
 it('applies a valid numerator to the configured signature and updates the sounding signature immediately while stopped', () => {
 	renderForm();
-	const input = findControl<HTMLInputElement>('Beats per measure');
-	setValue(input, '3');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
+	setInputValue(input, '3');
 	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
 	expect(signatureService.num()).toBe(3);
 	expect(signatureService.div()).toBe(DEFAULT_SIG_DIV);
@@ -113,16 +94,16 @@ it('applies a valid numerator to the configured signature and updates the soundi
 
 it('ignores unsupported numerators leaving the configured signature unchanged', () => {
 	renderForm();
-	const input = findControl<HTMLInputElement>('Beats per measure');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
 	for (const value of ['13', '0', '2.5']) {
-		setValue(input, value);
+		setInputValue(input, value);
 		expect(configuredSignature()?.num).toBe(DEFAULT_SIG_NUM);
 	}
 });
 
 it('applies a supported beat unit to the configured signature and updates the sounding signature immediately while stopped', () => {
 	renderForm();
-	const select = findControl<HTMLSelectElement>('Beat unit');
+	const select = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 	setSelectValue(select, '8');
 	expect(configuredSignature()).toEqual({ num: DEFAULT_SIG_NUM, div: 8 });
 	expect(signatureService.div()).toBe(8);
@@ -132,19 +113,10 @@ it('applies a supported beat unit to the configured signature and updates the so
 it('applies a valid numerator only to the configured signature while playing', () => {
 	transportService.start();
 	renderForm();
-	const input = findControl<HTMLInputElement>('Beats per measure');
-	setValue(input, '3');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
+	setInputValue(input, '3');
 	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
 	expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
-});
-
-it('renders the current signature', () => {
-	songService.updatePartSignature(DEFAULT_PART_ID, { num: 6, div: 8 });
-	renderForm();
-	const numInput = findControl<HTMLInputElement>('Beats per measure');
-	const divSelect = findControl<HTMLSelectElement>('Beat unit');
-	expect(numInput.value).toBe('6');
-	expect(divSelect.value).toBe('8');
 });
 
 it('WHEN rendered while stopped it reflects the current tempo and the configured and sounding signature', () => {
@@ -154,9 +126,9 @@ it('WHEN rendered while stopped it reflects the current tempo and the configured
 
 	renderForm();
 
-	const tempoInput = findControl<HTMLInputElement>('Tempo (BPM)');
-	const numInput = findControl<HTMLInputElement>('Beats per measure');
-	const divSelect = findControl<HTMLSelectElement>('Beat unit');
+	const tempoInput = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+	const numInput = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
+	const divSelect = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 
 	expect(tempoInput.value).toBe('140');
 	expect(numInput.value).toBe('6');
@@ -171,9 +143,9 @@ it('WHEN a non-finite tempo value is entered it leaves the tempo unchanged', () 
 
 	renderForm();
 
-	const input = findControl<HTMLInputElement>('Tempo (BPM)');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
 
-	setValue(input, '1e999');
+	setInputValue(input, '1e999');
 
 	expect(tempoService.bpm()).toBe(120);
 });
@@ -184,10 +156,10 @@ it('WHEN an unsupported numerator is entered from a non-default signature it lea
 
 	renderForm();
 
-	const input = findControl<HTMLInputElement>('Beats per measure');
+	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
 
 	for (const value of ['13', '0', '2.5']) {
-		setValue(input, value);
+		setInputValue(input, value);
 
 		expect(configuredSignature()).toEqual({ num: 6, div: DEFAULT_SIG_DIV });
 		expect(signatureService.num()).toBe(6);
@@ -200,7 +172,7 @@ it('WHEN a supported beat unit is selected while playing it updates only the con
 
 	renderForm();
 
-	const select = findControl<HTMLSelectElement>('Beat unit');
+	const select = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 
 	setSelectValue(select, '8');
 
@@ -215,7 +187,7 @@ it('WHEN an unsupported beat unit is selected it leaves the configured and sound
 
 	renderForm();
 
-	const select = findControl<HTMLSelectElement>('Beat unit');
+	const select = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 
 	setSelectValue(select, '3');
 

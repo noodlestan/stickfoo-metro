@@ -1,15 +1,24 @@
 import { createRoot } from 'solid-js';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import {
+	makeDefaultTimelineFixture,
+	makeMeasureFixture,
+	makeTimelineFixture,
+} from '../../../../test/helpers/timeline/makeTimelineFixture';
+import {
+	getLoopStartHandler,
+	getRepeatCallback,
+} from '../../../../test/helpers/transport/getRepeatCallback';
+import { resetTransportMock } from '../../../../test/helpers/transport/resetTransportMock';
 import { scheduledRepeats } from '../../../../test/helpers/transport/scheduledRepeats';
 import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
 import {
-	type TransportHandler,
 	transportHandlers,
 	transportMock,
 	transportTicksMock,
 } from '../../../../test/helpers/transport/transportMock';
-import type { FooMeasure, FooSignature, FooTime, TimelineTrack } from '../../types';
+import type { FooSignature, FooTime, TimelineTrack } from '../../types';
 import { createSignatureService } from '../Signature';
 import { createSongService } from '../Song';
 import { createSongPartsService } from '../SongParts';
@@ -32,31 +41,6 @@ vi.mock('tone', async () => {
 	return { getDraw: () => drawMock, getTransport: () => mockedTransport };
 });
 
-function makeMeasureFixture(overrides: Partial<FooMeasure> = {}): FooMeasure {
-	return {
-		index: 0,
-		part: 'metro',
-		signature: { num: 4, div: 4 },
-		beats: 4,
-		startBeat: 100,
-		partIndex: 0,
-		arrangementIndex: 0,
-		repeat: 1,
-		...overrides,
-	};
-}
-
-function makeTimelineFixture(measures: FooMeasure[]): TimelineTrack {
-	return { measures, offset: 0 };
-}
-
-function makeDefaultTimelineFixture(): TimelineTrack {
-	return makeTimelineFixture([
-		makeMeasureFixture(),
-		makeMeasureFixture({ index: 1, startBeat: 104, end: true }),
-	]);
-}
-
 function createTimelineServiceDouble(timeline: TimelineTrack): TimelineService {
 	return { createTimelineTrack: () => timeline };
 }
@@ -71,27 +55,6 @@ function makeTransportService(timeline: TimelineTrack = makeDefaultTimelineFixtu
 	});
 
 	return { transportService, signatureService, tempoService };
-}
-
-function getRepeatCallback(interval: string): (scheduledTime: number) => void {
-	const repeat = scheduledRepeats.find(candidate => candidate.interval === interval);
-
-	if (repeat === undefined) {
-		throw new Error(`Expected a scheduled repeat for interval "${interval}".`);
-	}
-
-	return repeat.callback;
-}
-
-function getLoopStartHandler(): TransportHandler {
-	const handlers = transportHandlers.loopStart ?? [];
-	const handler = handlers[0];
-
-	if (handler === undefined) {
-		throw new Error('Expected a loopStart handler to be registered.');
-	}
-
-	return handler;
 }
 
 function makeSongTransportService(initialSignature: FooSignature) {
@@ -146,19 +109,7 @@ function makeRealTimelineService(signature: FooSignature): TimelineService {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	scheduledRepeats.length = 0;
-
-	for (const event of Object.keys(transportHandlers)) {
-		delete transportHandlers[event];
-	}
-
-	transportMock.position = '100:0:0';
-	transportMock.loop = false;
-	transportMock.loopStart = '0:0:0';
-	transportMock.loopEnd = '0:0:0';
-	transportMock.timeSignature = 4;
-	transportTicksMock.value = undefined;
-	transportBpmMock.value = 120;
+	resetTransportMock({ resetBpm: true });
 });
 
 it('WHEN the service is created it registers both repeats, rewinds, and registers one loopStart handler without starting', () => {

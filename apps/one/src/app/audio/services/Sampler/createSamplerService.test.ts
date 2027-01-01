@@ -1,19 +1,16 @@
 import type { Sampler } from 'tone';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { ToneSamplerDouble } from '../../../../test/helpers/sampler/ToneSamplerDouble';
+import { createRecordingSamplerDoubleClass } from '../../../../test/helpers/sampler/createRecordingSamplerDoubleClass';
 
 import { createSamplerService } from './index';
 
 const samplerMocks: RecordingSamplerDouble[] = [];
 
-class RecordingSamplerDouble extends ToneSamplerDouble {
-	destinationCallCount = 0;
+const BaseRecordingSamplerDouble = createRecordingSamplerDoubleClass(samplerMocks);
 
-	constructor(sampleMap: Record<string, string | AudioBuffer>, options: { onload: () => void }) {
-		super(sampleMap, options);
-		samplerMocks.push(this);
-	}
+class RecordingSamplerDouble extends BaseRecordingSamplerDouble {
+	destinationCallCount = 0;
 
 	override toDestination(): this {
 		this.destinationCallCount += 1;
