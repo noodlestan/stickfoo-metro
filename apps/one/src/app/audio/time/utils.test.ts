@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
-import { TimelineError } from '../services/Timeline/TimeLineError';
 import type { FooMeasure, TimelineTrack } from '../types';
 
+import { TimelineError } from './TimeLineError';
 import {
 	addBeats,
 	addInterval,

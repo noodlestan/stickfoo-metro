@@ -1,6 +1,9 @@
 import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import { getDraw, getTransport } from 'tone';
 
+import { findFirstMeasure } from '../../time/findFirstMeasure';
+import { findMeasure } from '../../time/findMeasure';
+import { getLoopWindow } from '../../time/getLoopWindow';
 import {
 	addInterval,
 	fooTimeFromTicks,
@@ -9,7 +12,6 @@ import {
 	toToneTime,
 } from '../../time/utils';
 import type { FooInterval, FooMeasure, FooTime, TimelineTrack, TransportLoop } from '../../types';
-import { findFirstMeasure, findMeasure, getLoopWindow } from '../Timeline';
 
 import {
 	TRANSPORT_MAX_FIRES_PER_TICK,

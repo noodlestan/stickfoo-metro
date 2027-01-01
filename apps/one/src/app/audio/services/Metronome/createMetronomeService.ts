@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import type { FooTime } from '../../types';
-import { createTransportSchedule } from '../Transport';
+import { createTransportSchedule } from '../Transport/createTransportSchedule';
 
 import { getMetronomeNotes } from './private/getMetronomeNotes';
 import type { MetronomeService, MetronomeServiceDependencies } from './types';

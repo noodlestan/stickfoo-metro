@@ -1,5 +1,5 @@
+import { findMeasure } from '../../time/findMeasure';
 import type { FooMeasure } from '../../types';
-import { findMeasure } from '../Timeline';
 
 import type { CurrentMeasureService, CurrentMeasureServiceDependencies } from './types';
 

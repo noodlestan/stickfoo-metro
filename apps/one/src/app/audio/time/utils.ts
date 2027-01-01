@@ -1,10 +1,10 @@
-import { TimelineError } from '../services/Timeline/TimeLineError';
-import { findFirstMeasure } from '../services/Timeline/findFirstMeasure';
-import { findMeasure } from '../services/Timeline/findMeasure';
-import { findMeasureByToneBeat } from '../services/Timeline/findMeasureByToneBeat';
 import type { FooInterval, FooMeasure, FooTime, TimelineTrack } from '../types';
 
+import { TimelineError } from './TimeLineError';
 import { FRAME_SIZE_MINIMUM, INTERVAL_FRAME_SIZES } from './constants';
+import { findFirstMeasure } from './findFirstMeasure';
+import { findMeasure } from './findMeasure';
+import { findMeasureByToneBeat } from './findMeasureByToneBeat';
 
 type NextDivisionFn = (timeline: TimelineTrack, time: FooTime, interval?: FooInterval) => FooTime;
 

@@ -1,6 +1,6 @@
+import { getBeatsFromSignature } from '../../../time/getBeatsFromSignature';
 import type { Arrangement, ArrangementTrackEvent, SongPart } from '../../../types';
 import { DEFAULT_SIGNATURE } from '../../Signature/constants';
-import { getBeatsFromSignature } from '../../Signature/getBeatsFromSignature';
 
 export const makeArrangementTrackEvent = (
 	index: number,

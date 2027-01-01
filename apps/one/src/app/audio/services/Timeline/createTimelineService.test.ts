@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import { getLoopWindow } from '../../time/getLoopWindow';
 import type { FooSong } from '../../types';
 import { createSignatureService, signatureService as seededSignatureService } from '../Signature';
 import { createSongService, songService as seededSongService } from '../Song';
@@ -7,7 +8,7 @@ import { MISSING_PART_ID, createSongPartsService } from '../SongParts';
 
 import { createTimelineService } from './createTimelineService';
 
-import { getLoopWindow, timelineService as seededTimelineService } from './index';
+import { timelineService as seededTimelineService } from './index';
 
 const loop: FooSong['loop'] = {
 	on: true,

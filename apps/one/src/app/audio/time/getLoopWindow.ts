@@ -1,4 +1,4 @@
-import type { TimelineTrack } from '../../../types';
+import type { TimelineTrack } from '../types';
 
 export type LoopWindow = {
 	startBeat: number;

@@ -1,5 +1,5 @@
+import { getBeatsFromSignature } from '../../../time/getBeatsFromSignature';
 import type { FooMeasure, FooSignature } from '../../../types';
-import { getBeatsFromSignature } from '../../Signature/getBeatsFromSignature';
 
 export const makeMeasures = (
 	part: string,

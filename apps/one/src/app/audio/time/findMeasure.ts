@@ -1,4 +1,4 @@
-import type { FooMeasure, TimelineTrack } from '../../types';
+import type { FooMeasure, TimelineTrack } from '../types';
 
 export function findMeasure(timeline: TimelineTrack, index: number): FooMeasure | undefined {
 	const { measures, offset } = timeline;

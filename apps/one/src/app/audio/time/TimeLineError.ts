@@ -1,4 +1,4 @@
-import type { FooTime } from '../../types';
+import type { FooTime } from '../types';
 
 export class TimelineError extends Error {
 	time: FooTime;

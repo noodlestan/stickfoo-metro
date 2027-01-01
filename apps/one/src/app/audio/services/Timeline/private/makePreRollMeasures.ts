@@ -1,5 +1,5 @@
+import { getBeatsFromSignature } from '../../../time/getBeatsFromSignature';
 import type { FooMeasure, SignatureTrackEvent } from '../../../types';
-import { getBeatsFromSignature } from '../../Signature/getBeatsFromSignature';
 import { PRE_ROLL_PART_ID } from '../../SongParts/constants';
 import { TRANSPORT_BEAT_OFFSET } from '../../Transport/constants';
 import { TIMELINE_NUM_PRE_ROLL_MEASURES } from '../constants';

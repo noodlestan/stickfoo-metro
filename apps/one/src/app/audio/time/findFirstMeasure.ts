@@ -1,4 +1,4 @@
-import type { FooMeasure, TimelineTrack } from '../../types';
+import type { FooMeasure, TimelineTrack } from '../types';
 
 import { findMeasure } from './findMeasure';
 
