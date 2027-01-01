@@ -2,7 +2,7 @@ import { MEASURE_START_SAMPLE_SLOT, ORDINARY_SAMPLE_SLOT, samplerService } from 
 import { signatureService } from '../Signature';
 import { tempoService } from '../Tempo';
 import { toneService } from '../Tone';
-import { createTransportService } from '../Transport';
+import { transportService } from '../Transport';
 
 import { createMetronomeService } from './createMetronomeService';
 
@@ -14,7 +14,7 @@ export const metronomeService = createMetronomeService({
 	tempoService,
 	signatureService,
 	samplerService,
-	transportService: createTransportService(),
+	transportService,
 });
 
 samplerService.loadSample(ORDINARY_SAMPLE_SLOT, '/audio/metronome/wood.mp3');

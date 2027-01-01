@@ -10,6 +10,7 @@ export function createToneService(): ToneService {
 		const Tone = await import('tone');
 
 		await Tone.context.resume();
+		Tone.getTransport().timeSignature = 1;
 		setIsReady(true);
 	}
 

@@ -1,37 +1,225 @@
+import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import { getTransport } from 'tone';
 
-import { type BeatCallback, type TransportService } from './types';
+import { addInterval, fromToneTime, nextDivision, toToneTime } from '../../time/utils';
+import type { FooInterval, FooTime, TimelineTrack, TransportLoop } from '../../types';
+import { findFirstMeasure, findMeasure, getLoopWindow } from '../Timeline';
 
-export function createTransportService(): TransportService {
+import { TRANSPORT_MAX_TONE_TIME, TRANSPORT_START } from './constants';
+import { shouldTrigger } from './private/shouldTrigger';
+import type {
+	TransportFunction,
+	TransportSchedule,
+	TransportService,
+	TransportServiceDependencies,
+} from './types';
+
+export function createTransportService(
+	dependencies: TransportServiceDependencies,
+): TransportService {
+	const { timelineService, signatureService, tempoService } = dependencies;
 	const transport = getTransport();
 
-	function start(): void {
-		transport.start();
+	const [isPlaying, setIsPlaying] = createSignal(false);
+	const [time, setTime] = createSignal<FooTime>({ measure: 0, beat: 0, frame: 0 });
+	const [loop, setLoop] = createSignal<TransportLoop>({
+		on: false,
+		start: { measure: 0, beat: 0, frame: 0 },
+		end: { measure: 1, beat: 0, frame: 0 },
+	});
+	const [loopCount, setLoopCount] = createSignal(0);
+
+	const schedules: TransportSchedule[] = [];
+	let counter = 0;
+	const skipListeners = new Set<(time: FooTime) => void>();
+
+	let soundingTimeline: TimelineTrack = timelineService.createTimelineTrack();
+
+	function setLoopOn(on: boolean): void {
+		setLoop(previousLoop => ({ ...previousLoop, on }));
 	}
 
-	function stop(): void {
-		transport.stop();
-	}
-
-	function setBpm(bpm: number): void {
-		if (transport.bpm) {
-			transport.bpm.value = bpm;
+	function resetSchedules(newTime: FooTime): void {
+		for (const schedule of schedules) {
+			schedule.next = nextDivision(soundingTimeline, newTime, schedule.interval);
 		}
 	}
 
-	function scheduleBeat(callback: BeatCallback): number {
-		return transport.scheduleRepeat(callback, '4n');
+	function jumpToTime(target: FooTime): void {
+		soundingTimeline = timelineService.createTimelineTrack();
+		const measure = findMeasure(soundingTimeline, target.measure);
+
+		if (!measure) {
+			return;
+		}
+
+		transport.position = toToneTime(soundingTimeline, target);
+		setTime(target);
+		signatureService.setSignature(measure.signature);
+		resetSchedules(target);
 	}
 
-	function unscheduleBeat(id: number): void {
-		transport.clear(id);
+	function rewind(): void {
+		jumpToTime(TRANSPORT_START);
 	}
+
+	function goTo(target: FooTime, interrupt?: boolean): void {
+		if (!isPlaying() || interrupt) {
+			jumpToTime(target);
+		}
+	}
+
+	function start(): void {
+		if (!isPlaying()) {
+			soundingTimeline = timelineService.createTimelineTrack();
+		}
+
+		transport.start();
+		setIsPlaying(true);
+	}
+
+	function stop(): void {
+		transport.pause();
+		jumpToTime(TRANSPORT_START);
+		setIsPlaying(false);
+	}
+
+	function schedule(fn: TransportFunction, interval: FooInterval): number {
+		const id = counter;
+		counter += 1;
+		const currentTime = fromToneTime(transport, soundingTimeline);
+		const next = nextDivision(soundingTimeline, currentTime, interval);
+
+		schedules.push({ id, fn, interval, next });
+
+		return id;
+	}
+
+	function unschedule(id: number): void {
+		const index = schedules.findIndex(schedule => schedule.id === id);
+
+		if (index > -1) {
+			schedules.splice(index, 1);
+		}
+	}
+
+	function onSkip(fn: (time: FooTime) => void): VoidFunction {
+		skipListeners.add(fn);
+
+		return () => {
+			skipListeners.delete(fn);
+		};
+	}
+
+	function processTimeline() {
+		const timeline = soundingTimeline;
+		const currentTime = fromToneTime(transport, timeline);
+		const measure = findMeasure(timeline, currentTime.measure);
+
+		if (measure) {
+			setTime(currentTime);
+
+			if (currentTime.beat === 0 && currentTime.frame === 0) {
+				signatureService.setSignature(measure.signature);
+			}
+		}
+
+		return {
+			timeline,
+			time: currentTime,
+			measure,
+		};
+	}
+
+	function tick(currentTime: number): void {
+		const { timeline, time: tickTime, measure } = processTimeline();
+
+		if (!measure || (measure.end && tickTime.beat > 0)) {
+			transport.pause();
+			setIsPlaying(false);
+
+			return;
+		}
+
+		for (const schedule of schedules) {
+			if (shouldTrigger(schedule, tickTime)) {
+				schedule.fn(currentTime, tickTime);
+				schedule.next = addInterval(timeline, schedule.next, schedule.interval);
+			}
+		}
+	}
+
+	function handleLoopStart(): void {
+		soundingTimeline = timelineService.createTimelineTrack();
+		const loopStartTime = fromToneTime(transport, soundingTimeline);
+
+		resetSchedules(loopStartTime);
+		const firstMeasure = findFirstMeasure(soundingTimeline);
+
+		signatureService.setSignature(firstMeasure.signature);
+		setLoopCount(count => count + 1);
+		skipListeners.forEach(listener => {
+			listener(loopStartTime);
+		});
+	}
+
+	rewind();
+
+	transport.on('loopStart', handleLoopStart);
+	onCleanup(() => {
+		transport.off('loopStart', handleLoopStart);
+	});
+
+	createEffect(() => {
+		transport.bpm.value = tempoService.bpm();
+	});
+
+	createEffect(() => {
+		const on = loop().on;
+		const count = loopCount();
+
+		if (count < 0) {
+			return;
+		}
+
+		const latestTimeline = untrack(() => timelineService.createTimelineTrack());
+		const loopWindow = getLoopWindow(latestTimeline);
+
+		if (on) {
+			transport.loop = true;
+			transport.loopStart = `${loopWindow.startBeat}:0:0`;
+			transport.loopEnd = `${loopWindow.endBeat}:0:0`;
+		} else {
+			transport.loopEnd = TRANSPORT_MAX_TONE_TIME;
+		}
+	});
+
+	createEffect(() => {
+		const id = transport.scheduleRepeat(tick, '4n', 0);
+		onCleanup(() => {
+			transport.clear(id);
+		});
+	});
+
+	createEffect(() => {
+		const id = transport.scheduleRepeat(processTimeline, '32n', 0);
+		onCleanup(() => {
+			transport.clear(id);
+		});
+	});
 
 	return {
+		isPlaying,
+		time,
+		loopCount,
+		isLooping: () => loop().on,
 		start,
 		stop,
-		setBpm,
-		scheduleBeat,
-		unscheduleBeat,
+		rewind,
+		goTo,
+		setLoopOn,
+		schedule,
+		unschedule,
+		onSkip,
 	};
 }

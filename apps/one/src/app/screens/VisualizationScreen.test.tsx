@@ -7,7 +7,7 @@ import { installDialogMethodsStub } from '../../test/helpers/browser/installDial
 import { installMatchMediaStub } from '../../test/helpers/browser/installMatchMediaStub';
 import { ToneSamplerDouble } from '../../test/helpers/sampler/ToneSamplerDouble';
 import { contextResumeMock } from '../../test/helpers/tone/contextResumeMock';
-import { scheduledBeats } from '../../test/helpers/transport/scheduledBeats';
+import { scheduledRepeats } from '../../test/helpers/transport/scheduledRepeats';
 import { transportBpmMock } from '../../test/helpers/transport/transportBpmMock';
 import { transportMock } from '../../test/helpers/transport/transportMock';
 import { metronomeService } from '../audio/services/Metronome';
@@ -38,8 +38,13 @@ vi.mock('tone', async () => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	scheduledBeats.length = 0;
-	transportBpmMock.value = 120;
+	transportMock.position = '100:0:0';
+	transportMock.loop = false;
+	transportMock.loopStart = '0:0:0';
+	transportMock.loopEnd = '0:0:0';
+	transportMock.timeSignature = 4;
+	// The singleton tempo effect applies the default BPM at import; do not
+	// reset the BPM mock here or nothing re-applies it before the Start test.
 });
 
 afterEach(() => {
@@ -65,6 +70,25 @@ function findButton(label: string): HTMLButtonElement {
 async function flushAsync(): Promise<void> {
 	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 	await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+}
+
+function getRepeatCallback(interval: string): (scheduledTime: number) => void {
+	const repeat = scheduledRepeats.filter(candidate => candidate.interval === interval).at(-1);
+
+	if (repeat === undefined) {
+		throw new Error(`Expected a scheduled repeat for interval "${interval}".`);
+	}
+
+	return repeat.callback;
+}
+
+function tickAt(position: string, scheduledTime: number): void {
+	transportMock.position = position;
+	getRepeatCallback('4n')(scheduledTime);
+}
+
+function countRepeats(interval: string): number {
+	return scheduledRepeats.filter(candidate => candidate.interval === interval).length;
 }
 
 function findSamplerBySource(source: string) {
@@ -95,7 +119,7 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 		expect(document.body.textContent).toContain('Stopped');
 		expect(metronomeService.isPlaying()).toBe(false);
 		expect(transportStartMock).not.toHaveBeenCalled();
-		expect(scheduledBeats).toHaveLength(0);
+		expect(countRepeats('4n')).toBe(1);
 	} finally {
 		dispose();
 		restoreDialogMethods();
@@ -127,19 +151,14 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 		await flushAsync();
 
 		expect(transportBpmMock.value).toBe(100);
-		expect(scheduledBeats).toHaveLength(1);
+		expect(countRepeats('4n')).toBe(1);
 		expect(startButton.getAttribute('aria-disabled')).toBe('true');
 
 		startButton.click();
 		await flushAsync();
-		expect(scheduledBeats).toHaveLength(1);
+		expect(countRepeats('4n')).toBe(1);
 
-		const scheduledBeat = scheduledBeats[0];
-		if (scheduledBeat === undefined) {
-			throw new Error('Expected a scheduled beat after Start.');
-		}
-
-		scheduledBeat.callback(1.25);
+		tickAt('100:0:0', 1.25);
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Playing');
@@ -147,7 +166,7 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 			{ note: 'C4', duration: '8n', scheduledTime: 1.25 },
 		]);
 
-		scheduledBeat.callback(1.5);
+		tickAt('101:0:0', 1.5);
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
 		expect(ordinarySampler.triggerAttackReleaseCalls).toEqual([
@@ -200,12 +219,8 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 		});
 		await flushAsync();
 
-		const scheduledBeat = scheduledBeats[0];
-		if (scheduledBeat === undefined) {
-			throw new Error('Expected a scheduled beat after Start.');
-		}
-		scheduledBeat.callback(1.25);
-		scheduledBeat.callback(1.5);
+		tickAt('100:0:0', 1.25);
+		tickAt('101:0:0', 1.5);
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
 
@@ -222,7 +237,7 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 	}
 });
 
-it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat one keeping them rendered, and restart schedules one new beat', async () => {
+it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat one keeping them rendered, and restart reuses the same repeat', async () => {
 	const ordinarySampler = findSamplerBySource('/audio/metronome/wood.mp3');
 	const measureStartSampler = findSamplerBySource('/audio/metronome/click.wav');
 	ordinarySampler.options.onload();
@@ -243,16 +258,11 @@ it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat 
 		});
 		await flushAsync();
 
-		const scheduledBeat = scheduledBeats[0];
-		if (scheduledBeat === undefined) {
-			throw new Error('Expected a scheduled beat after Start.');
-		}
-
-		scheduledBeat.callback(1.25);
+		tickAt('100:0:0', 1.25);
 		await flushAsync();
 		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
 
-		scheduledBeat.callback(1.5);
+		tickAt('101:0:0', 1.5);
 		await flushAsync();
 		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
 
@@ -268,15 +278,11 @@ it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat 
 		});
 		await flushAsync();
 
-		expect(scheduledBeats).toHaveLength(2);
-		const restartedBeat = scheduledBeats[1];
-		if (restartedBeat === undefined) {
-			throw new Error('Expected a scheduled beat after restart.');
-		}
-		restartedBeat.callback(2);
+		expect(countRepeats('4n')).toBe(1);
+		tickAt('100:0:0', 2);
 		await flushAsync();
 		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
-		restartedBeat.callback(2.25);
+		tickAt('101:0:0', 2.25);
 		await flushAsync();
 		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
 	} finally {

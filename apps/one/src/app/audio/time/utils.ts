@@ -206,8 +206,8 @@ export function toToneTime(timeline: TimelineTrack, time: FooTime): string {
 	return `${Math.floor(quarters)}:0:${(quarters % 1) * 4}`;
 }
 
-export function fromToneTime(transport: { position: string }, timeline: TimelineTrack): FooTime {
-	const positionComponents = transport.position.split(':').map(Number);
+export function fromToneTime(transport: { position: unknown }, timeline: TimelineTrack): FooTime {
+	const positionComponents = String(transport.position).split(':').map(Number);
 	const toneBeat = positionComponents[0];
 	const toneSixteenths = positionComponents[2];
 	const quarters = toneBeat + toneSixteenths / 4;
