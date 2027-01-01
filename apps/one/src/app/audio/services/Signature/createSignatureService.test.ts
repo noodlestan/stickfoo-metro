@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 
+import { createSongService } from '../Song';
+import { createSongPartsService } from '../SongParts';
+
 import {
+	DEFAULT_SIGNATURE_EVENTS,
 	DEFAULT_SIG_DIV,
 	DEFAULT_SIG_NUM,
 	SUPPORTED_SIG_DIVS,
@@ -85,6 +89,62 @@ it.each([1, 3, 32])(
 		expect(signatureService.div()).toBe(8);
 	},
 );
+
+it('WHEN no song service dependency is passed it returns the default signature events', () => {
+	const signatureService = createSignatureService();
+
+	expect(signatureService.createSignatureTrack()).toEqual({
+		signatureEvents: DEFAULT_SIGNATURE_EVENTS,
+	});
+});
+
+it('WHEN the arrangement is empty it falls back to the default signature events', () => {
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	songService.setData({
+		parts: [],
+		arrangement: [],
+		loop: { on: false },
+	});
+
+	const signatureService = createSignatureService({ songService });
+
+	expect(signatureService.createSignatureTrack()).toEqual({
+		signatureEvents: DEFAULT_SIGNATURE_EVENTS,
+	});
+});
+
+it('WHEN deriving the signature track it skips parts without a signature', () => {
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	songService.setData({
+		parts: [
+			{ id: 'a', name: 'A' },
+			{ id: 'b', name: 'B', signature: { num: 4, div: 8 } },
+		],
+		arrangement: [
+			{ part: 'a', repeat: 1 },
+			{ part: 'b', repeat: 1 },
+		],
+		loop: { on: false },
+	});
+
+	const signatureService = createSignatureService({ songService });
+
+	expect(signatureService.createSignatureTrack()).toEqual({
+		signatureEvents: [
+			{
+				measure: 1,
+				part: 'b',
+				signature: { num: 4, div: 8 },
+				beats: 2,
+				measures: 1,
+			},
+		],
+	});
+});
 
 it('WHEN one service instance changes it leaves another instance unchanged', () => {
 	const firstSignatureService = createSignatureService();

@@ -1,0 +1,124 @@
+import { expect, it } from 'vitest';
+
+import type { FooSong, SongPart } from '../../types';
+import { createSongPartsService, songPartsService as seededSongPartsService } from '../SongParts';
+
+import { createSongService } from './createSongService';
+
+import { DEFAULT_SONG, songService as seededSongService } from './index';
+
+const partA: SongPart = {
+	id: 'a',
+	name: 'A',
+	signature: { num: 4, div: 4 },
+	measures: 1,
+};
+
+const partB: SongPart = {
+	id: 'b',
+	name: 'B',
+};
+
+const partC: SongPart = {
+	id: 'c',
+	name: 'C',
+	signature: { num: 4, div: 8 },
+	measures: 2,
+};
+
+const loop: FooSong['loop'] = {
+	on: false,
+	start: { measure: 0, beat: 0, frame: 0 },
+	end: { measure: 1, beat: 0, frame: 0 },
+};
+
+function makeSongService() {
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	return { songPartsService, songService };
+}
+
+it('WHEN setData builds arrangement events it accumulates measures and beats with signature carry-forward', () => {
+	const { songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA, partB, partC],
+		arrangement: [
+			{ part: 'a', repeat: 2 },
+			{ part: 'b', repeat: 1 },
+			{ part: 'c', repeat: 2 },
+		],
+		loop,
+	});
+
+	const { arrangementEvents } = songService.createArrangementTrack();
+
+	expect(arrangementEvents.map(event => event.measure)).toEqual([0, 2, 3]);
+	expect(arrangementEvents.map(event => event.measures)).toEqual([2, 1, 4]);
+	expect(arrangementEvents.map(event => event.beats)).toEqual([8, 4, 8]);
+	expect(arrangementEvents.map(event => event.signature)).toEqual([
+		{ num: 4, div: 4 },
+		{ num: 4, div: 4 },
+		{ num: 4, div: 8 },
+	]);
+});
+
+it('WHEN updatePartSignature is called it rebuilds the arrangement memo with the new signature', () => {
+	const { songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA, partB],
+		arrangement: [
+			{ part: 'a', repeat: 1 },
+			{ part: 'b', repeat: 1 },
+		],
+		loop,
+	});
+
+	songService.updatePartSignature('a', { num: 6, div: 8 });
+
+	const { arrangementEvents } = songService.createArrangementTrack();
+
+	expect(arrangementEvents[0]?.signature).toEqual({ num: 6, div: 8 });
+	expect(arrangementEvents[0]?.beats).toBe(3);
+	expect(arrangementEvents[1]?.signature).toEqual({ num: 6, div: 8 });
+	expect(arrangementEvents[1]?.beats).toBe(3);
+	expect(arrangementEvents[1]?.measure).toBe(1);
+});
+
+it('GIVEN the seeded default song singleton it exposes the default part, arrangement, and loop', () => {
+	expect(seededSongService.arrangement()).toEqual([{ part: 'metro', repeat: 1 }]);
+	expect(seededSongService.loop()).toEqual({
+		on: true,
+		start: { measure: 0, beat: 0, frame: 0 },
+		end: { measure: 1, beat: 0, frame: 0 },
+	});
+	expect(seededSongPartsService.parts()).toEqual([
+		{ id: 'metro', name: 'metro', signature: { num: 4, div: 4 } },
+	]);
+
+	const { arrangementEvents } = seededSongService.createArrangementTrack();
+
+	expect(arrangementEvents).toHaveLength(1);
+	expect(arrangementEvents[0]?.part).toEqual({
+		id: 'metro',
+		name: 'metro',
+		signature: { num: 4, div: 4 },
+	});
+});
+
+it('WHEN updatePartSignature is called with an unknown part it leaves parts unchanged', () => {
+	const { songPartsService, songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA],
+		arrangement: [{ part: 'a', repeat: 1 }],
+		loop,
+	});
+
+	songService.updatePartSignature('unknown', { num: 6, div: 8 });
+
+	expect(songPartsService.parts()).toEqual([partA]);
+	expect(DEFAULT_SONG.loop.on).toBe(true);
+});
