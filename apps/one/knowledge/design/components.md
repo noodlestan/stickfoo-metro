@@ -1,6 +1,6 @@
 # Design: Metro One Components
 
-**Purpose:** Identify ownership and boundaries of the implemented Phase 1 application components and playback services.
+**Purpose:** Identify ownership and boundaries of the completed MVP application components and playback services.
 
 Unprefixed Metro source locations are relative to `$METRO`; playback service
 locations prefixed with `$APP` are relative to the package root. Both roots are
@@ -84,7 +84,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/test/helpers/`
 
-**Ownership:** Under `browser/`, `installDialogMethodsStub.ts` supplies and restores the dialog method doubles used by browser-render tests in jsdom, and `installMatchMediaStub.ts` supplies and restores the `matchMedia` double. Under `tone/`, `contextMock.ts` and `contextResumeMock.ts` double the Tone context and its resume. Under `sampler/`, `ToneSamplerDouble.ts` records sample maps, options, `triggerAttackRelease` calls, and disposal. Under `transport/`, `transportMock.ts` doubles the Tone Transport (including `transportHandlers` handler capture for `on`/`off`, `transportTicksMock`, and the immediate-executing Draw double `drawMock`/`getDrawMock`), `scheduledRepeats.ts` collects the `{ callback, interval }` repeats scheduled through the transport double, and `transportBpmMock.ts` doubles the transport BPM value. Coverage excludes the helper directory.
+**Ownership:** Under `browser/`, `installDialogMethodsStub.ts` supplies and restores the dialog method doubles used by browser-render tests in jsdom, and `installMatchMediaStub.ts` supplies and restores the `matchMedia` double. Under `tone/`, `contextMock.ts` and `contextResumeMock.ts` double the Tone context and its resume. Under `sampler/`, `ToneSamplerDouble.ts` records sample maps, options, `triggerAttackRelease` calls, and disposal. Under `transport/`, `transportMock.ts` doubles the Tone Transport (including `transportHandlers` handler capture for `on`/`off`, `transportTicksMock`, and the immediate-executing Draw double `drawMock`), `scheduledRepeats.ts` collects the `{ callback, interval }` repeats scheduled through the transport double, and `transportBpmMock.ts` doubles the transport BPM value. Coverage excludes the helper directory.
 
 ## ToneService
 
