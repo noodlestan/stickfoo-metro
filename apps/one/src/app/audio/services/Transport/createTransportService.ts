@@ -46,7 +46,6 @@ export function createTransportService(
 
 	const schedules: TransportSchedule[] = [];
 	let counter = 0;
-	const skipListeners = new Set<(time: FooTime) => void>();
 
 	let soundingTimeline: TimelineTrack = timelineService.createTimelineTrack();
 	let lastSyncedMeasureIndex: number | undefined;
@@ -120,12 +119,6 @@ export function createTransportService(
 		jumpToTime(TRANSPORT_START);
 	}
 
-	function goTo(target: FooTime, interrupt?: boolean): void {
-		if (!isPlaying() || interrupt) {
-			jumpToTime(target);
-		}
-	}
-
 	function start(): void {
 		if (!isPlaying()) {
 			soundingTimeline = timelineService.createTimelineTrack();
@@ -170,14 +163,6 @@ export function createTransportService(
 		if (index > -1) {
 			schedules.splice(index, 1);
 		}
-	}
-
-	function onSkip(fn: (time: FooTime) => void): VoidFunction {
-		skipListeners.add(fn);
-
-		return () => {
-			skipListeners.delete(fn);
-		};
 	}
 
 	function processTimeline(seconds?: number, deferSignatureToDraw = false) {
@@ -321,9 +306,6 @@ export function createTransportService(
 			setTime(loopStartTime);
 		}
 		setLoopCount(count => count + 1);
-		skipListeners.forEach(listener => {
-			listener(loopStartTime);
-		});
 	}
 
 	rewind();
@@ -369,16 +351,13 @@ export function createTransportService(
 		isPlaying,
 		time,
 		loopCount,
-		isLooping: () => loop().on,
 		syncSoundingSignature,
 		soundingTimeline: () => soundingTimeline,
 		start,
 		stop,
 		rewind,
-		goTo,
 		setLoopOn,
 		schedule,
 		unschedule,
-		onSkip,
 	};
 }

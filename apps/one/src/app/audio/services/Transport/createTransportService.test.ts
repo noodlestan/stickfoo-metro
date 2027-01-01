@@ -440,17 +440,13 @@ it('WHEN a tick lands in the end measure while looping is on it does not pause',
 	expect(transportService.isPlaying()).toBe(true);
 });
 
-it('WHEN the loopStart handler fires it resets schedules, pushes the first signature, increments loopCount, and emits skip listeners', () => {
+it('WHEN the loopStart handler fires it resets schedules, pushes the first signature, increments loopCount', () => {
 	const { transportService, signatureService } = makeTransportService();
 	const calls: FooTime[] = [];
-	const skippedTimes: FooTime[] = [];
 
 	transportService.schedule((_currentTime, time) => {
 		calls.push(time);
 	}, 'beat');
-	transportService.onSkip(time => {
-		skippedTimes.push(time);
-	});
 
 	const tick = getRepeatCallback('4n');
 
@@ -467,7 +463,6 @@ it('WHEN the loopStart handler fires it resets schedules, pushes the first signa
 	expect(signatureService.num()).toBe(4);
 	expect(signatureService.div()).toBe(4);
 	expect(transportService.loopCount()).toBe(1);
-	expect(skippedTimes).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
 
 	transportMock.position = '100:0:0';
 	tick(2);
@@ -481,14 +476,10 @@ it('WHEN the loopStart handler fires it resets schedules, pushes the first signa
 it('WHEN the loop wraps it derives the loop-start time from the first loopStart argument, not the pre-wrap position', () => {
 	const { transportService } = makeTransportService();
 	const calls: FooTime[] = [];
-	const skippedTimes: FooTime[] = [];
 
 	transportService.schedule((_currentTime, time) => {
 		calls.push(time);
 	}, 'beat');
-	transportService.onSkip(time => {
-		skippedTimes.push(time);
-	});
 
 	// Position still reads the last beat (invocation happens lookahead-early).
 	// Tone passes (boundary context seconds, elapsed transport seconds); the
@@ -500,7 +491,6 @@ it('WHEN the loop wraps it derives the loop-start time from the first loopStart 
 	getLoopStartHandler()(12.5, 60);
 	getRepeatCallback('4n')(2);
 
-	expect(skippedTimes).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
 	expect(calls).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
 });
 
