@@ -135,7 +135,7 @@ function fireLoopStart(): void {
 	}
 
 	transportMock.position = '100:0:0';
-	handler();
+	handler(1, 60);
 }
 
 beforeEach(() => {

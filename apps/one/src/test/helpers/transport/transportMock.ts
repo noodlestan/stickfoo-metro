@@ -8,7 +8,11 @@ export type TransportHandler = (...args: unknown[]) => void;
 
 export const transportHandlers: Record<string, TransportHandler[]> = {};
 
-/** When set, `getTicksAtTime` returns this instead of deriving ticks from `position`. */
+/**
+ * When set, `getTicksAtTime` returns this instead of deriving ticks from
+ * `position`. The mock's `getTicksAtTime` ignores its argument, so tests must
+ * set `transportTicksMock` or `position` explicitly to control its result.
+ */
 export const transportTicksMock = { value: undefined as number | undefined };
 
 /** @mocks Tone Transport from `tone` */
@@ -21,6 +25,7 @@ export const transportMock = {
 	timeSignature: 4,
 	PPQ: 192,
 	getTicksAtTime: vi.fn(() => {
+		// Ignores its argument: returns transportTicksMock or position-derived ticks.
 		if (transportTicksMock.value !== undefined) {
 			return transportTicksMock.value;
 		}

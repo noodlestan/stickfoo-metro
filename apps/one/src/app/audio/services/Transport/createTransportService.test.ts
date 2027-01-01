@@ -231,7 +231,7 @@ it('WHEN the loopStart handler fires it resets schedules, pushes the first signa
 
 	signatureService.setSignature({ num: 2, div: 4 });
 	transportMock.position = '100:0:0';
-	getLoopStartHandler()();
+	getLoopStartHandler()(1, 60);
 
 	expect(signatureService.num()).toBe(4);
 	expect(signatureService.div()).toBe(4);
@@ -247,7 +247,7 @@ it('WHEN the loopStart handler fires it resets schedules, pushes the first signa
 	]);
 });
 
-it('WHEN the loop wraps it derives the loop-start time from the event seconds, not the pre-wrap position', () => {
+it('WHEN the loop wraps it derives the loop-start time from the first loopStart argument, not the pre-wrap position', () => {
 	const { transportService } = makeTransportService();
 	const calls: FooTime[] = [];
 	const skippedTimes: FooTime[] = [];
@@ -259,12 +259,14 @@ it('WHEN the loop wraps it derives the loop-start time from the event seconds, n
 		skippedTimes.push(time);
 	});
 
-	// Position still reads the last beat (invocation happens lookahead-early),
-	// while the scheduled seconds correspond to the wrapped loop-start ticks.
+	// Position still reads the last beat (invocation happens lookahead-early).
+	// Tone passes (boundary context seconds, elapsed transport seconds); the
+	// mock ignores both and returns transportTicksMock, i.e. the wrapped
+	// loop-start ticks, so only the first argument drives the derivation.
 	transportMock.position = '103:0:2';
 	transportTicksMock.value = 100 * 192;
 
-	getLoopStartHandler()(0, 0);
+	getLoopStartHandler()(12.5, 60);
 	getRepeatCallback('4n')(2);
 
 	expect(skippedTimes).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
@@ -306,6 +308,47 @@ it('WHEN looping is enabled for a single 4/8 measure it computes a two-quarter l
 		expect(transportMock.loopStart).toBe('100:0:0');
 		expect(transportMock.loopEnd).toBe('102:0:0');
 	});
+});
+
+it('WHEN a signature is edited while stopped THEN Start reapplies the loop window', async () => {
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	songService.setData({
+		parts: [{ id: 'metro', name: 'metro', signature: { num: 4, div: 4 } }],
+		arrangement: [{ part: 'metro', repeat: 1 }],
+		loop: {
+			on: true,
+			start: { measure: 0, beat: 0, frame: 0 },
+			end: { measure: 1, beat: 0, frame: 0 },
+		},
+	});
+
+	const transportService = createTransportService({
+		timelineService: createTimelineService({
+			songService,
+			signatureService: createSignatureService({ songService }),
+		}),
+		signatureService: createSignatureService(),
+		tempoService: createTempoService(),
+	});
+
+	transportService.setLoopOn(true);
+
+	await vi.waitFor(() => {
+		expect(transportMock.loopEnd).toBe('104:0:0');
+	});
+
+	songService.updatePartSignature('metro', { num: 3, div: 4 });
+	transportService.start();
+
+	expect(transportMock.loopEnd).toBe('103:0:0');
+
+	transportService.stop();
+	songService.updatePartSignature('metro', { num: 4, div: 4 });
+	transportService.start();
+
+	expect(transportMock.loopEnd).toBe('104:0:0');
 });
 
 it('WHEN the service stops it pauses, rewinds to the start, and pushes the first measure signature without stopping Tone transport', () => {

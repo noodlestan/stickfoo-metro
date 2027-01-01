@@ -385,7 +385,7 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 
 		transportMock.position = '100:0:0';
 		for (const handler of transportHandlers.loopStart ?? []) {
-			handler();
+			handler(1, 60);
 		}
 		refreshAt('100:0:0');
 		await flushAsync();

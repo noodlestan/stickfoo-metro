@@ -8,6 +8,7 @@ import type {
 	FooSong,
 	TransportLoop,
 } from '../../types';
+import { SUPPORTED_SIG_DIVS, SUPPORTED_SIG_NUMS } from '../Signature/constants';
 
 import { makeArrangementTrackEvent } from './private/makeArrangementTrackEvent';
 import type { SongService, SongServiceDependencies } from './types';
@@ -41,6 +42,14 @@ export function createSongService(dependencies: SongServiceDependencies): SongSe
 	}
 
 	function updatePartSignature(partId: string, signature: FooSignature): void {
+		const isValidNum =
+			Number.isInteger(signature.num) && SUPPORTED_SIG_NUMS.includes(signature.num);
+		const isValidDiv = SUPPORTED_SIG_DIVS.includes(signature.div);
+
+		if (!isValidNum || !isValidDiv) {
+			return;
+		}
+
 		const parts = songPartsService.parts();
 		const part = parts.find(currentPart => currentPart.id === partId);
 

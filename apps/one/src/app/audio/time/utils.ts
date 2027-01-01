@@ -37,7 +37,7 @@ export const nextBeat: NextDivisionFn = (timeline: TimelineTrack, time: FooTime)
 	const beat = time.beat + 1;
 	const measure = findMeasure(timeline, time.measure) as FooMeasure;
 
-	if (beat === measure.beats) {
+	if (beat === measure.signature.num) {
 		return {
 			measure: time.measure + 1,
 			beat: 0,
@@ -71,7 +71,7 @@ export const nextFrame: NextDivisionFn = (
 	const beat = time.beat + 1;
 	const measure = findMeasure(timeline, time.measure) as FooMeasure;
 
-	if (beat === measure.beats) {
+	if (beat === measure.signature.num) {
 		return {
 			measure: time.measure + 1,
 			beat: 0,
@@ -134,7 +134,7 @@ export function addBeats(
 
 			return {
 				measure: lastMeasure.index,
-				beat: lastMeasure.beats - 1,
+				beat: lastMeasure.signature.num - 1,
 				frame: 0.99999999,
 			};
 		} else if (beats < 0) {

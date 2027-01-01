@@ -59,6 +59,18 @@ export function createTransportService(
 		setLoop(previousLoop => ({ ...previousLoop, on }));
 	}
 
+	function applyLoopWindow(timeline: TimelineTrack): void {
+		if (loop().on) {
+			const loopWindow = getLoopWindow(timeline);
+
+			transport.loop = true;
+			transport.loopStart = `${loopWindow.startBeat}:0:0`;
+			transport.loopEnd = `${loopWindow.endBeat}:0:0`;
+		} else {
+			transport.loopEnd = TRANSPORT_MAX_TONE_TIME;
+		}
+	}
+
 	function resetSchedules(newTime: FooTime): void {
 		for (const schedule of schedules) {
 			schedule.next = nextDivision(soundingTimeline, newTime, schedule.interval);
@@ -93,14 +105,18 @@ export function createTransportService(
 	function start(): void {
 		if (!isPlaying()) {
 			soundingTimeline = timelineService.createTimelineTrack();
-			const firstMeasure = findFirstMeasure(soundingTimeline);
+			const currentTime = fromToneTime(transport, soundingTimeline);
+			const measure = findMeasure(soundingTimeline, currentTime.measure);
 
-			if (firstMeasure) {
-				// Refreshing the timeline is a sync boundary, so re-push its
-				// first signature even when the measure index is unchanged.
+			if (measure) {
+				// Refreshing the timeline is a sync boundary, so re-push the
+				// current measure's signature even when its index is unchanged.
 				lastSyncedMeasureIndex = undefined;
-				syncSignature(firstMeasure);
+				syncSignature(measure);
+				setTime(currentTime);
 			}
+
+			applyLoopWindow(soundingTimeline);
 		}
 
 		transport.start();
@@ -182,16 +198,26 @@ export function createTransportService(
 		}
 	}
 
-	function handleLoopStart(_tickTime?: number, seconds?: number): void {
+	function handleLoopStart(contextSeconds?: number, _transportSeconds?: number): void {
+		if (_transportSeconds !== undefined) {
+			// Intentionally unused: elapsed transport seconds are not context time.
+		}
+
 		soundingTimeline = timelineService.createTimelineTrack();
 		const firstMeasure = findFirstMeasure(soundingTimeline);
 
-		// Tone emits loopStart before invoking events at the wrapped ticks, but
-		// position still reads pre-wrap ticks at invocation time. Derive the
-		// loop-start time from the event's scheduled seconds instead.
+		// Tone emits loopStart(tickTime, elapsedTransportSeconds) after
+		// setTicksAtTime(loopStart, tickTime): the first argument is context
+		// seconds (the scheduled boundary time) and the second is elapsed
+		// transport seconds. getTicksAtTime expects context time, so derive
+		// the loop-start time from the first argument, not the second.
 		const loopStartTime: FooTime =
-			seconds !== undefined
-				? fooTimeFromTicks(transport.getTicksAtTime(seconds), soundingTimeline, transport.PPQ)
+			contextSeconds !== undefined
+				? fooTimeFromTicks(
+						transport.getTicksAtTime(contextSeconds),
+						soundingTimeline,
+						transport.PPQ,
+					)
 				: { measure: firstMeasure.index, beat: 0, frame: 0 };
 
 		resetSchedules(loopStartTime);
@@ -216,23 +242,11 @@ export function createTransportService(
 	});
 
 	createEffect(() => {
-		const on = loop().on;
-		const count = loopCount();
-
-		if (count < 0) {
-			return;
-		}
+		loopCount();
 
 		const latestTimeline = untrack(() => timelineService.createTimelineTrack());
-		const loopWindow = getLoopWindow(latestTimeline);
 
-		if (on) {
-			transport.loop = true;
-			transport.loopStart = `${loopWindow.startBeat}:0:0`;
-			transport.loopEnd = `${loopWindow.endBeat}:0:0`;
-		} else {
-			transport.loopEnd = TRANSPORT_MAX_TONE_TIME;
-		}
+		applyLoopWindow(latestTimeline);
 	});
 
 	createEffect(() => {

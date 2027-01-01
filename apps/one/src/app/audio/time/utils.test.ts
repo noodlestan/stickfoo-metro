@@ -37,6 +37,26 @@ function makeFourFourTimelineFixture(): TimelineTrack {
 	};
 }
 
+function makeFourEightTimelineFixture(): TimelineTrack {
+	return {
+		offset: 0,
+		measures: [
+			makeMeasureFixture({
+				index: 0,
+				signature: { num: 4, div: 8 },
+				beats: 2,
+				startBeat: 0,
+			}),
+			makeMeasureFixture({
+				index: 1,
+				signature: { num: 4, div: 8 },
+				beats: 2,
+				startBeat: 2,
+			}),
+		],
+	};
+}
+
 function makeOddSignatureTimelineFixture(): TimelineTrack {
 	return {
 		offset: 0,
@@ -174,6 +194,14 @@ it('WHEN nextBeat crosses the last beat it advances to the following measure', (
 	expect(result).toEqual({ measure: 1, beat: 0, frame: 0 });
 });
 
+it('WHEN nextBeat is at div 8 it advances within the measure by signature beats, not quarters', () => {
+	const timeline = makeFourEightTimelineFixture();
+
+	const result = nextBeat(timeline, { measure: 0, beat: 1, frame: 0.5 });
+
+	expect(result).toEqual({ measure: 0, beat: 2, frame: 0 });
+});
+
 it('WHEN nextFrame uses the frame interval it rounds to the nearest 0.125 frame', () => {
 	const timeline = makeFourFourTimelineFixture();
 
@@ -200,6 +228,14 @@ it('WHEN nextFrame uses the sixteenth interval it advances a quarter of a beat',
 
 it('WHEN nextFrame crosses the last beat it advances to the following measure', () => {
 	const timeline = makeFourFourTimelineFixture();
+
+	const result = nextFrame(timeline, { measure: 0, beat: 3, frame: 0.5 }, 'eighth');
+
+	expect(result).toEqual({ measure: 1, beat: 0, frame: 0 });
+});
+
+it('WHEN nextFrame crosses the last eighth beat at div 8 it advances to the following measure', () => {
+	const timeline = makeFourEightTimelineFixture();
 
 	const result = nextFrame(timeline, { measure: 0, beat: 3, frame: 0.5 }, 'eighth');
 
@@ -274,6 +310,16 @@ it('WHEN addBeats goes before the first measure it returns the first measure at 
 
 it('WHEN addBeats goes past the last measure it returns the last measure near its end', () => {
 	const timeline = makeFourFourTimelineFixture();
+
+	const result = addBeats(timeline, { measure: 1, beat: 3, frame: 0 }, 1);
+
+	expect(result.measure).toBe(1);
+	expect(result.beat).toBe(3);
+	expect(result.frame).toBeCloseTo(0.99999999);
+});
+
+it('WHEN addBeats goes past the last measure at div 8 it clamps to beat num - 1', () => {
+	const timeline = makeFourEightTimelineFixture();
 
 	const result = addBeats(timeline, { measure: 1, beat: 3, frame: 0 }, 1);
 

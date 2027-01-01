@@ -108,6 +108,21 @@ it('GIVEN the seeded default song singleton it exposes the default part, arrange
 	});
 });
 
+it('WHEN updatePartSignature is called with an unsupported signature it leaves parts unchanged', () => {
+	const { songPartsService, songService } = makeSongService();
+
+	songService.setData({
+		parts: [partA],
+		arrangement: [{ part: 'a', repeat: 1 }],
+		loop,
+	});
+
+	songService.updatePartSignature('a', { num: 13, div: 4 });
+	songService.updatePartSignature('a', { num: 4, div: 3 });
+
+	expect(songPartsService.parts()).toEqual([partA]);
+});
+
 it('WHEN updatePartSignature is called with an unknown part it leaves parts unchanged', () => {
 	const { songPartsService, songService } = makeSongService();
 
