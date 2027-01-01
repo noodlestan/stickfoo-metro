@@ -1,5 +1,5 @@
 import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
-import { getTransport } from 'tone';
+import { getDraw, getTransport } from 'tone';
 
 import {
 	addInterval,
@@ -16,7 +16,6 @@ import {
 	TRANSPORT_MAX_TONE_TIME,
 	TRANSPORT_START,
 } from './constants';
-import { shouldTrigger } from './private/shouldTrigger';
 import type {
 	TransportFunction,
 	TransportSchedule,
@@ -165,7 +164,7 @@ export function createTransportService(
 		};
 	}
 
-	function processTimeline(seconds?: number) {
+	function processTimeline(seconds?: number, deferSignatureToDraw = false) {
 		const timeline = soundingTimeline;
 
 		// Inside scheduled callbacks, derive time from the callback's scheduled
@@ -178,8 +177,26 @@ export function createTransportService(
 		const measure = findMeasure(timeline, currentTime.measure);
 
 		if (measure) {
-			setTime(currentTime);
-			syncSignature(measure);
+			if (seconds !== undefined) {
+				// Callbacks run lookahead-early, so defer applying the UI time
+				// to its audio time. The tick path still syncs the signature
+				// immediately (firing logic reads it); the sync tracker makes
+				// the Draw-side sync on the 32n path idempotent.
+				getDraw().schedule(() => {
+					setTime(currentTime);
+
+					if (deferSignatureToDraw) {
+						syncSignature(measure);
+					}
+				}, seconds);
+
+				if (!deferSignatureToDraw) {
+					syncSignature(measure);
+				}
+			} else {
+				setTime(currentTime);
+				syncSignature(measure);
+			}
 		}
 
 		return {
@@ -217,13 +234,33 @@ export function createTransportService(
 		for (const schedule of schedules) {
 			let fires = 0;
 
-			while (shouldTrigger(schedule, tickTime) && fires < TRANSPORT_MAX_FIRES_PER_TICK) {
+			// Fire every step in the upcoming quarter window
+			// [tickQuarters, tickQuarters + 1) so sub-quarter steps get future
+			// audio times at invocation. Steps before the window are lag
+			// catch-up and fire once with their (past) calculated times. The
+			// exclusive upper bound leaves the boundary step to the next tick
+			// (or to the loop-start reset at a wrap), so nothing fires twice.
+			while (fires < TRANSPORT_MAX_FIRES_PER_TICK) {
 				const stepTime = schedule.next;
-				const stepQuarters = quartersOfTime(timeline, stepTime) ?? tickQuarters;
-				const stepAudioSeconds =
-					tickQuarters === undefined || stepQuarters === undefined
-						? currentTime
-						: currentTime + (stepQuarters - tickQuarters) * secondsPerQuarter;
+				const stepMeasure = findMeasure(timeline, stepTime.measure);
+
+				// The post-roll end measure is not sounding: never fire its
+				// steps (loop-off pause semantics / loop wrap reset govern).
+				if (!stepMeasure || stepMeasure.end) {
+					break;
+				}
+
+				const stepQuarters = quartersOfTime(timeline, stepTime);
+
+				if (
+					stepQuarters === undefined ||
+					tickQuarters === undefined ||
+					stepQuarters >= tickQuarters + 1
+				) {
+					break;
+				}
+
+				const stepAudioSeconds = currentTime + (stepQuarters - tickQuarters) * secondsPerQuarter;
 
 				schedule.fn(stepAudioSeconds, stepTime);
 				schedule.next = addInterval(timeline, stepTime, schedule.interval);
@@ -257,7 +294,16 @@ export function createTransportService(
 		resetSchedules(loopStartTime);
 		signatureService.setSignature(firstMeasure.signature);
 		lastSyncedMeasureIndex = firstMeasure.index;
-		setTime(loopStartTime);
+
+		// Defer the UI time to the boundary's audio time; the signature above
+		// stays immediate because audio steps in the same tick need it.
+		if (contextSeconds !== undefined) {
+			getDraw().schedule(() => {
+				setTime(loopStartTime);
+			}, contextSeconds);
+		} else {
+			setTime(loopStartTime);
+		}
 		setLoopCount(count => count + 1);
 		skipListeners.forEach(listener => {
 			listener(loopStartTime);
@@ -291,7 +337,13 @@ export function createTransportService(
 	});
 
 	createEffect(() => {
-		const id = transport.scheduleRepeat(processTimeline, '32n', 0);
+		const id = transport.scheduleRepeat(
+			seconds => {
+				processTimeline(seconds, true);
+			},
+			'32n',
+			0,
+		);
 		onCleanup(() => {
 			transport.clear(id);
 		});

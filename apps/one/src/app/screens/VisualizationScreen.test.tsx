@@ -35,6 +35,7 @@ vi.mock('tone', async () => {
 	return {
 		context: toneMocks.contextMock,
 		Sampler: RecordingSamplerDouble,
+		getDraw: () => transportMocks.drawMock,
 		getTransport: () => transportMocks.transportMock,
 	};
 });

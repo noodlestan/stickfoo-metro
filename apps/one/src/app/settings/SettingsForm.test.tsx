@@ -13,10 +13,10 @@ import type { FooSignature } from '../audio/types';
 import { SettingsForm } from './SettingsForm';
 
 vi.mock('tone', async () => {
-	const { transportMock: mockedTransport } =
+	const { drawMock, transportMock: mockedTransport } =
 		await import('../../test/helpers/transport/transportMock');
 
-	return { getTransport: () => mockedTransport };
+	return { getDraw: () => drawMock, getTransport: () => mockedTransport };
 });
 
 let dispose: (() => void) | undefined;

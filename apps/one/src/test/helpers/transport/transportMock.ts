@@ -15,6 +15,17 @@ export const transportHandlers: Record<string, TransportHandler[]> = {};
  */
 export const transportTicksMock = { value: undefined as number | undefined };
 
+/** @mocks Tone Draw from `tone` (executes scheduled callbacks immediately) */
+export const drawMock = {
+	schedule: vi.fn<(callback: () => void, seconds?: number) => number>(callback => {
+		callback();
+
+		return 0;
+	}),
+};
+
+export const getDrawMock = vi.fn(() => drawMock);
+
 /** @mocks Tone Transport from `tone` */
 export const transportMock = {
 	bpm: transportBpmMock,

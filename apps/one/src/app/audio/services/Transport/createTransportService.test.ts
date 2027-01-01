@@ -26,10 +26,10 @@ const transportStartMock = vi.mocked(transportMock.start);
 const transportStopMock = vi.mocked(transportMock.stop);
 
 vi.mock('tone', async () => {
-	const { transportMock: mockedTransport } =
+	const { drawMock, transportMock: mockedTransport } =
 		await import('../../../../test/helpers/transport/transportMock');
 
-	return { getTransport: () => mockedTransport };
+	return { getDraw: () => drawMock, getTransport: () => mockedTransport };
 });
 
 function makeMeasureFixture(overrides: Partial<FooMeasure> = {}): FooMeasure {
@@ -200,7 +200,10 @@ it('WHEN the service is created with a custom tempo it applies that BPM on creat
 });
 
 it('WHEN scheduled ticks arrive it fires beat and eighth schedules only at their divisions', () => {
-	const { transportService } = makeTransportService();
+	const { transportService, tempoService } = makeTransportService();
+
+	tempoService.setBpm(60);
+
 	const beatCalls: { currentTime: number; time: FooTime }[] = [];
 	const eighthCalls: { currentTime: number; time: FooTime }[] = [];
 
@@ -213,34 +216,43 @@ it('WHEN scheduled ticks arrive it fires beat and eighth schedules only at their
 
 	const tick = getRepeatCallback('4n');
 
+	// Each 4n tick fires the steps in its upcoming quarter window: the tick
+	// at 100 fires the eighth step at +0.5q with a future audio time.
 	transportMock.position = '100:0:0';
 	tick(1);
 	expect(beatCalls).toEqual([{ currentTime: 1, time: { measure: 0, beat: 0, frame: 0 } }]);
-	expect(eighthCalls).toEqual([]);
-
-	transportMock.position = '100:0:2';
-	tick(1.25);
-	expect(beatCalls).toHaveLength(1);
-	expect(eighthCalls).toEqual([{ currentTime: 1.25, time: { measure: 0, beat: 0, frame: 0.5 } }]);
+	expect(eighthCalls).toEqual([{ currentTime: 1.5, time: { measure: 0, beat: 0, frame: 0.5 } }]);
 
 	transportMock.position = '101:0:0';
-	tick(1.5);
+	tick(2);
 	expect(beatCalls).toEqual([
 		{ currentTime: 1, time: { measure: 0, beat: 0, frame: 0 } },
-		{ currentTime: 1.5, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 2, time: { measure: 0, beat: 1, frame: 0 } },
 	]);
 	expect(eighthCalls).toEqual([
-		{ currentTime: 1.25, time: { measure: 0, beat: 0, frame: 0.5 } },
-		{ currentTime: 1.5, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 1.5, time: { measure: 0, beat: 0, frame: 0.5 } },
+		{ currentTime: 2, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 2.5, time: { measure: 0, beat: 1, frame: 0.5 } },
 	]);
 
-	transportMock.position = '101:0:2';
-	tick(1.75);
-	expect(beatCalls).toHaveLength(2);
-	expect(eighthCalls).toHaveLength(3);
+	transportMock.position = '102:0:0';
+	tick(3);
+	transportMock.position = '103:0:0';
+	tick(4);
+
+	expect(beatCalls).toHaveLength(4);
+	expect(eighthCalls).toEqual([
+		{ currentTime: 1.5, time: { measure: 0, beat: 0, frame: 0.5 } },
+		{ currentTime: 2, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 2.5, time: { measure: 0, beat: 1, frame: 0.5 } },
+		{ currentTime: 3, time: { measure: 0, beat: 2, frame: 0 } },
+		{ currentTime: 3.5, time: { measure: 0, beat: 2, frame: 0.5 } },
+		{ currentTime: 4, time: { measure: 0, beat: 3, frame: 0 } },
+		{ currentTime: 4.5, time: { measure: 0, beat: 3, frame: 0.5 } },
+	]);
 });
 
-it('WHEN the timeline is div 8 it fires every eighth beat step once per tick in order with per-step audio times', () => {
+it('WHEN the timeline is div 8 it fires every eighth beat step in the upcoming tick window in order with per-step audio times', () => {
 	const timeline = makeTimelineFixture([
 		makeMeasureFixture({ signature: { num: 4, div: 8 }, beats: 2 }),
 		makeMeasureFixture({
@@ -263,10 +275,20 @@ it('WHEN the timeline is div 8 it fires every eighth beat step once per tick in 
 
 	const tick = getRepeatCallback('4n');
 
+	// The tick at 0q fires the steps at 0q and 0.5q, the tick at 1q fires
+	// 1.0q and 1.5q; every audio time is >= its tick's scheduled time.
 	transportMock.position = '100:0:0';
 	tick(10);
+	expect(calls).toEqual([
+		{ currentTime: 10, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 10.5, time: { measure: 0, beat: 1, frame: 0 } },
+	]);
+
 	transportMock.position = '101:0:0';
 	tick(11);
+	expect(calls).toHaveLength(4);
+
+	// The step at 102 is the post-roll end measure: it must not fire.
 	transportMock.position = '102:0:0';
 	tick(12);
 
@@ -275,8 +297,12 @@ it('WHEN the timeline is div 8 it fires every eighth beat step once per tick in 
 		{ currentTime: 10.5, time: { measure: 0, beat: 1, frame: 0 } },
 		{ currentTime: 11, time: { measure: 0, beat: 2, frame: 0 } },
 		{ currentTime: 11.5, time: { measure: 0, beat: 3, frame: 0 } },
-		{ currentTime: 12, time: { measure: 1, beat: 0, frame: 0 } },
 	]);
+
+	const audioTimes = calls.map(call => call.currentTime);
+
+	expect(audioTimes).toEqual([...audioTimes].sort((a, b) => a - b));
+	expect(new Set(calls.map(call => JSON.stringify(call.time))).size).toBe(calls.length);
 });
 
 it('WHEN the timeline is div 16 it fires every sixteenth beat step exactly once with monotonic audio times', () => {
@@ -316,8 +342,9 @@ it('WHEN the timeline is div 16 it fires every sixteenth beat step exactly once 
 			});
 		}
 	}
-	expected.push({ currentTime: 24, time: { measure: 4, beat: 0, frame: 0 } });
-
+	// The tick at 104 lands in the post-roll end measure, whose beat-0 step
+	// must not fire: exactly the 16 sounding steps fire, none twice.
+	expect(calls).toHaveLength(16);
 	expect(calls).toEqual(expected);
 
 	const audioTimes = calls.map(call => call.currentTime);
@@ -394,6 +421,10 @@ it('WHEN a tick jumps forward two beats it fires both missed steps with their sc
 		{ currentTime: 41, time: { measure: 0, beat: 1, frame: 0 } },
 		{ currentTime: 42, time: { measure: 0, beat: 2, frame: 0 } },
 	]);
+
+	// Only the missed step's calculated audio time is in the past (before
+	// the jumping tick's scheduled time 42); the boundary step is at 42.
+	expect(calls[1]?.currentTime).toBeLessThan(42);
 });
 
 it('WHEN a tick lands in the end measure while looping is on it does not pause', () => {
@@ -471,6 +502,52 @@ it('WHEN the loop wraps it derives the loop-start time from the first loopStart 
 
 	expect(skippedTimes).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
 	expect(calls).toEqual([{ measure: 0, beat: 0, frame: 0 }]);
+});
+
+it('WHEN looping wraps twice THEN each boundary tick fires the downbeat exactly once per bar', () => {
+	const { transportService, tempoService } = makeTransportService();
+
+	tempoService.setBpm(60);
+	transportService.setLoopOn(true);
+	transportService.start();
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+	const loopStart = getLoopStartHandler();
+
+	function tickBar(startSeconds: number): void {
+		for (let quarter = 0; quarter < 4; quarter += 1) {
+			transportMock.position = `${100 + quarter}:0:0`;
+			tick(startSeconds + quarter);
+		}
+	}
+
+	function wrap(contextSeconds: number): void {
+		transportMock.position = '100:0:0';
+		loopStart(contextSeconds, 240);
+	}
+
+	tickBar(0);
+	wrap(4);
+	tickBar(4);
+	wrap(8);
+	tickBar(8);
+
+	// The last tick of a bar ends its window at the loop end (exclusive), so
+	// only the reset boundary tick fires the downbeat: once per bar, never
+	// duplicated at the wrap.
+	const downbeats = calls.filter(
+		call => call.time.measure === 0 && call.time.beat === 0 && call.time.frame === 0,
+	);
+
+	expect(downbeats.map(call => call.currentTime)).toEqual([0, 4, 8]);
+	expect(calls).toHaveLength(12);
+	expect(transportService.loopCount()).toBe(2);
 });
 
 it('WHEN looping is enabled for the default 4/4 timeline it computes the loop window from the Timeline', async () => {
@@ -634,11 +711,13 @@ it('WHEN div is edited from 4 to 8 while playing THEN the loop window applies at
 	transportMock.position = '101:0:0';
 	tick(6);
 
+	// The tick at 101 also fires the upcoming 101.5 step in its window.
 	expect(calls).toEqual([
 		{ currentTime: 1, time: { measure: 0, beat: 0, frame: 0 } },
 		{ currentTime: 5, time: { measure: 0, beat: 0, frame: 0 } },
 		{ currentTime: 5.5, time: { measure: 0, beat: 1, frame: 0 } },
 		{ currentTime: 6, time: { measure: 0, beat: 2, frame: 0 } },
+		{ currentTime: 6.5, time: { measure: 0, beat: 3, frame: 0 } },
 	]);
 });
 
