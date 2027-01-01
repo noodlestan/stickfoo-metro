@@ -9,8 +9,7 @@ import type { MetronomeService, MetronomeServiceDependencies } from './types';
 export function createMetronomeService(
 	dependencies: MetronomeServiceDependencies,
 ): MetronomeService {
-	const { toneService, tempoService, signatureService, samplerService, transportService } =
-		dependencies;
+	const { toneService, signatureService, samplerService, transportService } = dependencies;
 
 	const { isReady, sampler } = samplerService.createSampler({
 		map: {
@@ -25,13 +24,8 @@ export function createMetronomeService(
 	const tick = (currentTime: number, time: FooTime): void => {
 		const div = signatureService.div();
 
-		for (const { note, velocity, offsetSeconds } of getMetronomeNotes(
-			signatureService.num(),
-			div,
-			time,
-			tempoService.bpm(),
-		)) {
-			sampler.triggerAttackRelease(note, `${div}n`, currentTime + offsetSeconds, velocity);
+		for (const { note, velocity } of getMetronomeNotes(signatureService.num(), div, time)) {
+			sampler.triggerAttackRelease(note, `${div}n`, currentTime, velocity);
 		}
 	};
 

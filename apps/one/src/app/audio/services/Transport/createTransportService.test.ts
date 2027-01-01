@@ -94,6 +94,37 @@ function getLoopStartHandler(): TransportHandler {
 	return handler;
 }
 
+function makeSongTransportService(initialSignature: FooSignature) {
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	songService.setData({
+		parts: [{ id: 'metro', name: 'metro', signature: initialSignature }],
+		arrangement: [{ part: 'metro', repeat: 1 }],
+		loop: {
+			on: true,
+			start: { measure: 0, beat: 0, frame: 0 },
+			end: { measure: 1, beat: 0, frame: 0 },
+		},
+	});
+
+	const signatureService = createSignatureService();
+	const tempoService = createTempoService();
+
+	tempoService.setBpm(60);
+
+	const transportService = createTransportService({
+		timelineService: createTimelineService({
+			songService,
+			signatureService: createSignatureService({ songService }),
+		}),
+		signatureService,
+		tempoService,
+	});
+
+	return { transportService, songService, signatureService, tempoService };
+}
+
 function makeRealTimelineService(signature: FooSignature): TimelineService {
 	const songPartsService = createSongPartsService();
 	const songService = createSongService({ songPartsService });
@@ -207,6 +238,175 @@ it('WHEN scheduled ticks arrive it fires beat and eighth schedules only at their
 	tick(1.75);
 	expect(beatCalls).toHaveLength(2);
 	expect(eighthCalls).toHaveLength(3);
+});
+
+it('WHEN the timeline is div 8 it fires every eighth beat step once per tick in order with per-step audio times', () => {
+	const timeline = makeTimelineFixture([
+		makeMeasureFixture({ signature: { num: 4, div: 8 }, beats: 2 }),
+		makeMeasureFixture({
+			index: 1,
+			startBeat: 102,
+			beats: 2,
+			end: true,
+			signature: { num: 4, div: 8 },
+		}),
+	]);
+	const { transportService, tempoService } = makeTransportService(timeline);
+
+	tempoService.setBpm(60);
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+
+	transportMock.position = '100:0:0';
+	tick(10);
+	transportMock.position = '101:0:0';
+	tick(11);
+	transportMock.position = '102:0:0';
+	tick(12);
+
+	expect(calls).toEqual([
+		{ currentTime: 10, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 10.5, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 11, time: { measure: 0, beat: 2, frame: 0 } },
+		{ currentTime: 11.5, time: { measure: 0, beat: 3, frame: 0 } },
+		{ currentTime: 12, time: { measure: 1, beat: 0, frame: 0 } },
+	]);
+});
+
+it('WHEN the timeline is div 16 it fires every sixteenth beat step exactly once with monotonic audio times', () => {
+	const makeDiv16Measure = (index: number) =>
+		makeMeasureFixture({
+			index,
+			startBeat: 100 + index,
+			beats: 1,
+			signature: { num: 4, div: 16 },
+			...(index === 4 ? { end: true } : {}),
+		});
+	const timeline = makeTimelineFixture([0, 1, 2, 3, 4].map(makeDiv16Measure));
+	const { transportService, tempoService } = makeTransportService(timeline);
+
+	tempoService.setBpm(60);
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+
+	for (let quarter = 0; quarter <= 4; quarter += 1) {
+		transportMock.position = `${100 + quarter}:0:0`;
+		tick(20 + quarter);
+	}
+
+	const expected: { currentTime: number; time: FooTime }[] = [];
+
+	for (let measure = 0; measure < 4; measure += 1) {
+		for (let beat = 0; beat < 4; beat += 1) {
+			expected.push({
+				currentTime: 20 + measure + beat * 0.25,
+				time: { measure, beat, frame: 0 },
+			});
+		}
+	}
+	expected.push({ currentTime: 24, time: { measure: 4, beat: 0, frame: 0 } });
+
+	expect(calls).toEqual(expected);
+
+	const audioTimes = calls.map(call => call.currentTime);
+
+	expect(audioTimes).toEqual([...audioTimes].sort((a, b) => a - b));
+	expect(new Set(calls.map(call => JSON.stringify(call.time))).size).toBe(calls.length);
+});
+
+it('WHEN the timeline is div 2 it fires beats at two-quarter intervals with correct audio times', () => {
+	const timeline = makeTimelineFixture([
+		makeMeasureFixture({ signature: { num: 4, div: 2 }, beats: 8 }),
+		makeMeasureFixture({
+			index: 1,
+			startBeat: 108,
+			beats: 8,
+			end: true,
+			signature: { num: 4, div: 2 },
+		}),
+	]);
+	const { transportService, tempoService } = makeTransportService(timeline);
+
+	tempoService.setBpm(60);
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+
+	transportMock.position = '100:0:0';
+	tick(30);
+	transportMock.position = '101:0:0';
+	tick(31);
+	expect(calls).toHaveLength(1);
+
+	transportMock.position = '102:0:0';
+	tick(32);
+	transportMock.position = '103:0:0';
+	tick(33);
+	expect(calls).toHaveLength(2);
+
+	transportMock.position = '104:0:0';
+	tick(34);
+
+	expect(calls).toEqual([
+		{ currentTime: 30, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 32, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 34, time: { measure: 0, beat: 2, frame: 0 } },
+	]);
+});
+
+it('WHEN a tick jumps forward two beats it fires both missed steps with their scheduled audio times', () => {
+	const { transportService, tempoService } = makeTransportService();
+
+	tempoService.setBpm(60);
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+
+	transportMock.position = '100:0:0';
+	tick(40);
+	transportMock.position = '102:0:0';
+	tick(42);
+
+	expect(calls).toEqual([
+		{ currentTime: 40, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 41, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 42, time: { measure: 0, beat: 2, frame: 0 } },
+	]);
+});
+
+it('WHEN a tick lands in the end measure while looping is on it does not pause', () => {
+	const { transportService } = makeTransportService();
+
+	transportService.setLoopOn(true);
+	transportService.start();
+
+	transportMock.position = '105:0:0';
+	getRepeatCallback('4n')(2);
+
+	expect(transportPauseMock).not.toHaveBeenCalled();
+	expect(transportService.isPlaying()).toBe(true);
 });
 
 it('WHEN the loopStart handler fires it resets schedules, pushes the first signature, increments loopCount, and emits skip listeners', () => {
@@ -349,6 +549,97 @@ it('WHEN a signature is edited while stopped THEN Start reapplies the loop windo
 	transportService.start();
 
 	expect(transportMock.loopEnd).toBe('104:0:0');
+});
+
+it('WHEN div is edited from 4 to 8 while stopped THEN start applies the two-quarter loop window and beat steps advance per eighth', async () => {
+	const { transportService, songService } = makeSongTransportService({ num: 4, div: 4 });
+
+	transportService.setLoopOn(true);
+
+	await vi.waitFor(() => {
+		expect(transportMock.loopEnd).toBe('104:0:0');
+	});
+
+	songService.updatePartSignature('metro', { num: 4, div: 8 });
+	transportService.start();
+
+	expect(transportMock.loopEnd).toBe('102:0:0');
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+
+	transportMock.position = '100:0:0';
+	tick(1);
+	transportMock.position = '100:0:2';
+	tick(1.5);
+	transportMock.position = '101:0:0';
+	tick(2);
+	transportMock.position = '101:0:2';
+	tick(2.5);
+
+	expect(calls).toEqual([
+		{ currentTime: 1, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 1.5, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 2, time: { measure: 0, beat: 2, frame: 0 } },
+		{ currentTime: 2.5, time: { measure: 0, beat: 3, frame: 0 } },
+	]);
+});
+
+it('WHEN div is edited from 4 to 8 while playing THEN the loop window applies at the wrap and beat steps advance per eighth', async () => {
+	const { transportService, songService } = makeSongTransportService({ num: 4, div: 4 });
+
+	transportService.setLoopOn(true);
+	transportService.start();
+
+	await vi.waitFor(() => {
+		expect(transportMock.loopEnd).toBe('104:0:0');
+	});
+
+	const calls: { currentTime: number; time: FooTime }[] = [];
+
+	transportService.schedule((currentTime, time) => {
+		calls.push({ currentTime, time });
+	}, 'beat');
+
+	const tick = getRepeatCallback('4n');
+
+	transportMock.position = '100:0:0';
+	tick(1);
+
+	songService.updatePartSignature('metro', { num: 4, div: 8 });
+
+	// Queued edits apply at the wrap, not immediately.
+	expect(transportMock.loopEnd).toBe('104:0:0');
+
+	// Tone-style wrap: (boundary context seconds, elapsed transport seconds),
+	// position still pre-wrap, ticks derive from the loop-start ticks.
+	transportMock.position = '104:0:0';
+	transportTicksMock.value = 100 * 192;
+	getLoopStartHandler()(5, 240);
+	transportTicksMock.value = undefined;
+
+	await vi.waitFor(() => {
+		expect(transportMock.loopEnd).toBe('102:0:0');
+	});
+
+	transportMock.position = '100:0:0';
+	tick(5);
+	transportMock.position = '100:0:2';
+	tick(5.5);
+	transportMock.position = '101:0:0';
+	tick(6);
+
+	expect(calls).toEqual([
+		{ currentTime: 1, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 5, time: { measure: 0, beat: 0, frame: 0 } },
+		{ currentTime: 5.5, time: { measure: 0, beat: 1, frame: 0 } },
+		{ currentTime: 6, time: { measure: 0, beat: 2, frame: 0 } },
+	]);
 });
 
 it('WHEN the service stops it pauses, rewinds to the start, and pushes the first measure signature without stopping Tone transport', () => {

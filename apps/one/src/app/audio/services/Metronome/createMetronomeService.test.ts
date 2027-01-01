@@ -256,7 +256,7 @@ it('WHEN the loop wraps it triggers C1 again on beat 0', async () => {
 	]);
 });
 
-it('WHEN div changes while playing it adds the subdivision on the next beat', async () => {
+it('WHEN div changes while playing it plays a single note per beat step on the next beat', async () => {
 	const { metronomeService, signatureService } = makeMetronomeService();
 	const sampler = getMetronomeSampler();
 
@@ -266,14 +266,12 @@ it('WHEN div changes while playing it adds the subdivision on the next beat', as
 
 	tickAt('101:0:0', 1.5);
 
-	const calls = sampler.triggerAttackReleaseCalls;
-
-	expect(calls).toHaveLength(2);
-	expect(calls[0]).toEqual({ note: 'C2', duration: '8n', scheduledTime: 1.5, velocity: 0.5 });
-	expect(calls[1]?.note).toBe('C2');
-	expect(calls[1]?.duration).toBe('8n');
-	expect(calls[1]?.velocity).toBe(0.2);
-	expect(calls[1]?.scheduledTime).toBeCloseTo(1.65);
+	// The tick catches up the downbeat step scheduled at the previous quarter
+	// boundary, then plays the current beat step — one note per step.
+	expect(sampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C1', duration: '8n', scheduledTime: 0.9, velocity: 1 },
+		{ note: 'C2', duration: '8n', scheduledTime: 1.5, velocity: 0.5 },
+	]);
 });
 
 it('WHEN the transport pauses itself at the end measure THEN the metronome playing state follows the transport', async () => {

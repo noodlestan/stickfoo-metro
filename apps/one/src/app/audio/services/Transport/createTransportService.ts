@@ -11,7 +11,11 @@ import {
 import type { FooInterval, FooMeasure, FooTime, TimelineTrack, TransportLoop } from '../../types';
 import { findFirstMeasure, findMeasure, getLoopWindow } from '../Timeline';
 
-import { TRANSPORT_MAX_TONE_TIME, TRANSPORT_START } from './constants';
+import {
+	TRANSPORT_MAX_FIRES_PER_TICK,
+	TRANSPORT_MAX_TONE_TIME,
+	TRANSPORT_START,
+} from './constants';
 import { shouldTrigger } from './private/shouldTrigger';
 import type {
 	TransportFunction,
@@ -63,10 +67,15 @@ export function createTransportService(
 		if (loop().on) {
 			const loopWindow = getLoopWindow(timeline);
 
-			transport.loop = true;
+			// Tone stamps `loop` into a TimelineValue at now() (lookAhead-shifted)
+			// and evaluates it per tickTime, so set the loop points first and
+			// enable looping last: in-flight ticks must never see the new loop
+			// state paired with the previous points.
 			transport.loopStart = `${loopWindow.startBeat}:0:0`;
 			transport.loopEnd = `${loopWindow.endBeat}:0:0`;
+			transport.loop = true;
 		} else {
+			transport.loop = false;
 			transport.loopEnd = TRANSPORT_MAX_TONE_TIME;
 		}
 	}
@@ -180,20 +189,45 @@ export function createTransportService(
 		};
 	}
 
+	function quartersOfTime(timeline: TimelineTrack, time: FooTime): number | undefined {
+		const measure = findMeasure(timeline, time.measure);
+
+		if (!measure) {
+			return undefined;
+		}
+
+		return measure.startBeat + (time.beat + time.frame) * (4 / measure.signature.div);
+	}
+
 	function tick(currentTime: number): void {
 		const { timeline, time: tickTime, measure } = processTimeline(currentTime);
 
-		if (!measure || (measure.end && tickTime.beat > 0)) {
+		// Tone wraps ticks before invoking events while looping, so the
+		// post-roll end measure is only reachable (and pauses) with loop off.
+		if (!measure || (!loop().on && measure.end && tickTime.beat > 0)) {
 			transport.pause();
 			setIsPlaying(false);
 
 			return;
 		}
 
+		const tickQuarters = quartersOfTime(timeline, tickTime);
+		const secondsPerQuarter = 60 / tempoService.bpm();
+
 		for (const schedule of schedules) {
-			if (shouldTrigger(schedule, tickTime)) {
-				schedule.fn(currentTime, tickTime);
-				schedule.next = addInterval(timeline, schedule.next, schedule.interval);
+			let fires = 0;
+
+			while (shouldTrigger(schedule, tickTime) && fires < TRANSPORT_MAX_FIRES_PER_TICK) {
+				const stepTime = schedule.next;
+				const stepQuarters = quartersOfTime(timeline, stepTime) ?? tickQuarters;
+				const stepAudioSeconds =
+					tickQuarters === undefined || stepQuarters === undefined
+						? currentTime
+						: currentTime + (stepQuarters - tickQuarters) * secondsPerQuarter;
+
+				schedule.fn(stepAudioSeconds, stepTime);
+				schedule.next = addInterval(timeline, stepTime, schedule.interval);
+				fires += 1;
 			}
 		}
 	}
