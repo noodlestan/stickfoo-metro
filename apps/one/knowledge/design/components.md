@@ -28,7 +28,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `apps/one/src/app/screens/VisualizationScreen.tsx`
 
-**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot and the controls fragment as the `controls` slot of `Flash`. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `transportService.time()` (beat 1 in pre-roll, otherwise `time.beat + 1` capped at the beat count), shows `Beat X of Y` and the polite `Playing`/`Stopped` live region, disables Start while playing and Stop while stopped, and shows a `Failed to start metronome.` alert when `metronomeService.start()` rejects. It uses `SettingsTrigger` and `SettingsDialog`, and navigates to `/about`.
+**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot and the controls fragment as the `controls` slot of `Flash`. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen), shows `Beat X of Y` and the polite `Playing`/`Stopped` live region, disables Start while playing and Stop while stopped, and shows a `Failed to start metronome.` alert when `metronomeService.start()` rejects. It uses `SettingsTrigger` and `SettingsDialog`, and navigates to `/about`.
 
 ## Flash
 
@@ -68,7 +68,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `apps/one/src/app/settings/SettingsForm.tsx`
 
-**Relationships:** Tempo is bound to `tempoService.bpm()` (30–260 BPM) and writes through `tempoService.setBpm`. Numerator (1–12) and beat-unit (2, 4, 8, 16) edits update the configured signature via `songService.updatePartSignature` for the default song part, and also push the sounding store (`signatureService.setSignature`) immediately when the transport is not playing; while playing, the sounding signature syncs at the next loop. See the [musical service layer design](musical-service-layer.md) for the configured-versus-sounding boundary.
+**Relationships:** Tempo is bound to `tempoService.bpm()` (30–260 BPM) and writes through `tempoService.setBpm`. Numerator (1–12) and beat-unit (2, 4, 8, 16) edits read the configured signature via `Song` `getPartSignature` and write it via `songService.updatePartSignature` for the default song part, then call `Transport.syncSoundingSignature()`; stopped sounding sync happens through that operation, so there is no direct sounding-store write and no `SongParts` read in the form. While playing, the sounding signature syncs at the next loop. See the [musical service layer design](musical-service-layer.md) for the configured-versus-sounding boundary.
 
 ## AboutScreen
 
@@ -102,21 +102,53 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Relationships:** Exported as a standalone service and never writes to Tone directly. The Transport service injects it and syncs it to `transport.bpm.value` with a Solid effect, so BPM changes apply live during playback without a restart.
 
+## SongPartsService
+
+**Responsibility:** Own the song part records: the `parts` signal, `setParts`, and `getPart` with the `MISSING_PART` fallback.
+
+**Location:** `$APP/src/app/audio/services/SongParts/`
+
+**Relationships:** Has no dependencies. `SongService` reads and writes parts through it.
+
+## SongService
+
+**Responsibility:** Own the title, arrangement, and loop signals, the arrangement-track memo, validated `updatePartSignature`, the `getPartSignature` configured read (with the `DEFAULT_SIGNATURE` fallback), and seeding of the default one-part song in its `index.ts`.
+
+**Location:** `$APP/src/app/audio/services/Song/`
+
+**Relationships:** Depends on `SongPartsService`. `SettingsForm` reads and writes the configured signature through `getPartSignature`/`updatePartSignature` rather than reading `SongParts` directly.
+
 ## SignatureService
 
 **Responsibility:** Own the sounding signature store: expose reactive numerator and denominator values, defaulting to 4/4, reject unsupported updates through validated `setNum`/`setDiv`/`setSignature`, and derive the signature track from the Song arrangement (`createSignatureTrack`). Supported numerators are 1–12; supported denominators are 2, 4, 8, and 16.
 
 **Location:** `$APP/src/app/audio/services/Signature/`
 
-**Relationships:** This is the sounding signature: Transport pushes it at sync boundaries (`start()`, `jumpToTime`, measure entry, and `loopStart`), and audio and display read it. `metronomeService` reads both values — the numerator for its accent patterns and the denominator for its note duration (`${div}n`) — and the denominator drives scheduling through the Timeline's quarter conversion, so it changes beat spacing and loop duration. `VisualizationScreen` derives its beat count from `num()`.
+**Relationships:** This is the sounding signature: Transport pushes it at sync boundaries (`start()`, `jumpToTime`, measure entry, and `loopStart`), and audio and display read it. `Transport` is the only production writer of the sounding store (its `setSignature` pushes at sync boundaries); `SettingsForm` no longer writes it. `metronomeService` reads both values — the numerator for its accent patterns and the denominator for its note duration (`${div}n`) — and the denominator drives scheduling through the Timeline's quarter conversion, so it changes beat spacing and loop duration. `VisualizationScreen` derives its beat count from `num()`.
 
 ## TransportService
 
-**Responsibility:** Own the Tone transport, the schedule registry and scheduler, the sounding timeline snapshot, loop-window application, the tempo sync effect, sounding-signature sync, and the Draw-deferred UI time. It sets `timeSignature = 1` so position and loop strings read in cumulative quarters.
+**Responsibility:** Own the Tone transport, the schedule registry and scheduler, the sounding timeline snapshot, loop-window application, the tempo sync effect, sounding-signature sync, and the Draw-deferred UI time. It sets `timeSignature = 1` so position and loop strings read in cumulative quarters. It exposes `syncSoundingSignature` (guarded stopped-edit sync: refreshes the sounding snapshot and pushes the current measure's signature; a no-op while playing) and the `soundingTimeline` read-only snapshot accessor over the private sounding timeline.
 
 **Location:** `$APP/src/app/audio/services/Transport/` (composition in `$APP/src/app/audio/services/Transport/index.ts`)
 
-**Relationships:** Consumers subscribe declaratively with `createTransportSchedule` (the Metronome subscribes at `beat` intervals while on); the scheduler itself runs on `4n` event and `32n` UI Tone repeats. A Solid effect syncs `tempoService.bpm()` to `transport.bpm.value`, so tempo applies live. `metronomeService` starts and stops playback through it; stopping pauses Tone and rewinds to the loop start (`TRANSPORT_START`). See the [musical service layer design](musical-service-layer.md) for the scheduler and loop model.
+**Relationships:** Consumers subscribe declaratively with `createTransportSchedule` (the Metronome subscribes at `beat` intervals while on); the scheduler itself runs on `4n` event and `32n` UI Tone repeats. Callers read the sounding timeline snapshot through `soundingTimeline` and trigger guarded stopped-edit sounding sync through `syncSoundingSignature`. A Solid effect syncs `tempoService.bpm()` to `transport.bpm.value`, so tempo applies live. `metronomeService` starts and stops playback through it; stopping pauses Tone and rewinds to the loop start (`TRANSPORT_START`). See the [musical service layer design](musical-service-layer.md) for the scheduler and loop model.
+
+## TimelineService
+
+**Responsibility:** Provide the memo composing pre-roll measures, arrangement measures (signature carried forward when a part omits one), an empty-arrangement fallback, and a post-roll end measure, exposed as `createTimelineTrack`. The pure lookups now live in the music-time core, not here.
+
+**Location:** `$APP/src/app/audio/services/Timeline/`
+
+**Relationships:** Depends on `SongService` and `SignatureService`. `Transport` reads `createTimelineTrack()` at its sounding-sync boundaries.
+
+## CurrentMeasureService
+
+**Responsibility:** Select the current measure over transport time and `Transport`'s sounding snapshot (`soundingTimeline`), including the sounding pre-roll offset.
+
+**Location:** `$APP/src/app/audio/services/CurrentMeasure/`
+
+**Relationships:** Depends on `Transport` (`time`, `loopCount`, `soundingTimeline`) only; it reads no `TimelineService` and currently has no production consumer by design.
 
 ## SamplerService
 
@@ -132,6 +164,6 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Metronome/`
 
-**Relationships:** Its exported singleton is composed in `index.ts` from the Tone, Signature, Sampler, and Transport services. It subscribes to the transport schedule at `beat` intervals while on, reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` is derived from `transportService.time()` (beat 1 in pre-roll, otherwise `beat + 1`). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one).
+**Relationships:** Its exported singleton is composed in `index.ts` from the Tone, Signature, Sampler, and Transport services. It subscribes to the transport schedule at `beat` intervals while on, reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` uses the capped derivation (`Math.min(beat + 1, signatureService.num())` outside pre-roll, beat 1 in pre-roll) consumed by `VisualizationScreen`. There is no `tempoService` dependency (`Transport` remains the sole tempo-to-Tone sync owner). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one).
 
 The [musical service layer ADR](../adr/musical-service-layer.md) records the service decision and test evidence. The [application and playback overview](overview.md) describes the lifecycle in context.

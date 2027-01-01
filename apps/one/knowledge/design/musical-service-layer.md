@@ -6,7 +6,7 @@ Metro source paths without a variable prefix are relative to `$METRO`; paths pre
 
 ## Provenance
 
-The layer was ported from the hand-written Studio Sandbox PoC (`$STUDIO_SANDBOX/src/audio`) under planning plan `port-studio-service-layer`, preserving PoC names and semantics (`Song`, `SongPart`, `Arrangement`, `Timeline`, `FooTime`) so the code can later be extracted into libraries without a second rename. Adaptations are limited to explicit dependency injection (no service locator), current Tone APIs, and correctness fixes listed in [workarounds and technical debt](workarounds-and-technical-debt.md).
+The layer was ported from the hand-written Studio Sandbox PoC (`$STUDIO_SANDBOX/src/audio`) under planning plan `port-studio-service-layer`, preserving PoC names and semantics (`Song`, `SongPart`, `Arrangement`, `Timeline`, `FooTime`) so the code can later be extracted into libraries without a second rename. Adaptations are limited to explicit dependency injection — factories take explicit dependencies (no service locator for factory dependencies), except sanctioned Tone platform access: `getTransport()`/`getDraw()` confined to the `Transport` factory and the `Tone` service — current Tone APIs, and correctness fixes listed in [workarounds and technical debt](workarounds-and-technical-debt.md).
 
 ## Musical-Time Vocabulary
 
@@ -22,31 +22,31 @@ All timing is expressed in musical units, never in Tone bar/beat/sixteenth notat
 
 Playback services live under `$APP/src/app/audio/services/`. Factories take explicit dependencies; `index.ts` files compose singletons (wrapped in Solid `createRoot` where the factory creates memos/effects).
 
-| Service          | Owns                                                                                                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Tempo`          | Pure bounded/rounded BPM signal. Never writes to Tone directly.                                                                                                                                  |
-| `Signature`      | The **sounding** signature store (validated `setNum`/`setDiv`/`setSignature`), supported-value constants, `getBeatsFromSignature`, and the signature-track derivation from the Song arrangement. |
-| `SongParts`      | Song part records (`SongPart[]`) with the `MISSING_PART` fallback.                                                                                                                               |
-| `Song`           | Title, arrangement, and loop signals; the arrangement-track memo; validated `updatePartSignature`; seeds the default one-part song.                                                              |
-| `Timeline`       | Memo composing pre-roll measures, arrangement measures (signature carried forward when a part omits one), an empty-arrangement fallback, and a post-roll end measure. Also `getLoopWindow`.      |
-| `Transport`      | Tone transport ownership, the scheduler (below), the sounding timeline snapshot, loop application, tempo sync effect, and sounding-signature sync.                                               |
-| `Metronome`      | A transport-schedule consumer: accent-pattern notes per signature beat from its own C1/C2 sampler instance.                                                                                      |
-| `Sampler`        | Slot sampler compatibility plus the `createSampler({ map })` factory returning per-consumer `{ isReady, sampler }` instances.                                                                    |
-| `Tone`           | Context resume lifecycle.                                                                                                                                                                        |
-| `CurrentMeasure` | Selector over transport time and the live Timeline. Currently has no production consumer (see debt in the workarounds document).                                                                 |
+| Service          | Owns                                                                                                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Tempo`          | Pure bounded/rounded BPM signal. Never writes to Tone directly.                                                                                                                                                                                  |
+| `Signature`      | The **sounding** signature store (validated `setNum`/`setDiv`/`setSignature`), supported-value constants, and the signature-track derivation from the Song arrangement.                                                                          |
+| `SongParts`      | Song part records (`SongPart[]`) with the `MISSING_PART` fallback.                                                                                                                                                                               |
+| `Song`           | Title, arrangement, and loop signals; the arrangement-track memo; validated `updatePartSignature`; seeds the default one-part song.                                                                                                              |
+| `Timeline`       | The memo service only: composing pre-roll measures, arrangement measures (signature carried forward when a part omits one), an empty-arrangement fallback, and a post-roll end measure.                                                          |
+| `Transport`      | Tone transport ownership, the scheduler (below), the sounding timeline snapshot, loop application, tempo sync effect, sounding-signature sync, the stopped-edit `syncSoundingSignature` operation, and the `soundingTimeline` snapshot accessor. |
+| `Metronome`      | A transport-schedule consumer: accent-pattern notes per signature beat from its own C1/C2 sampler instance. It has no tempo dependency and exposes its capped `currentBeat` consumed by the screen.                                              |
+| `Sampler`        | Slot sampler compatibility plus the `createSampler({ map })` factory returning per-consumer `{ isReady, sampler }` instances.                                                                                                                    |
+| `Tone`           | Context resume lifecycle.                                                                                                                                                                                                                        |
+| `CurrentMeasure` | Selector over transport time and `Transport`'s sounding snapshot. Currently has no production consumer by design.                                                                                                                                |
 
-Pure time math lives in `$APP/src/app/audio/time/` (`constants.ts`, `utils.ts`): frame sizes, `nextMeasure`/`nextBeat`/`nextFrame`, `addBeats`/`addInterval`/`nextDivision`, and the Tone conversions `toToneTime`, `fromToneTime`, `fooTimeFromQuarters`, `fooTimeFromTicks`.
+Pure time math lives in `$APP/src/app/audio/time/` (`constants.ts`, `utils.ts`): frame sizes, `nextMeasure`/`nextBeat`/`nextFrame`, `addBeats`/`addInterval`/`nextDivision`, and the Tone conversions `toToneTime`, `fromToneTime`, `fooTimeFromQuarters`, `fooTimeFromTicks`. The moved helpers `findMeasure`, `findFirstMeasure`, `findMeasureByToneBeat`, `TimelineError`, `getLoopWindow` (with `LoopWindow`), and `getBeatsFromSignature` now live in `$APP/src/app/audio/time/` alongside `constants.ts`/`utils.ts` and the Tone conversions; `services/Timeline/` is the memo service only.
 
 ## Data Flow and Signature Boundaries
 
 There are two signature states by design:
 
 - **Configured signature** — the `SongPart.signature` edited in Settings (`songService.updatePartSignature`). Changing it rebuilds the arrangement/signature tracks and the Timeline memo immediately.
-- **Sounding signature** — the `Signature` store plus Transport's private `soundingTimeline` snapshot. Audio and display read this. It syncs from the configured timeline only at boundaries: `start()` from stopped, `jumpToTime`, measure entry during playback, and `loopStart`. While playing, an edit therefore applies at the next loop wrap, never mid-measure. While stopped, Settings also pushes the sounding store immediately, so the stopped display updates at once and `Start` never flashes back to a previous value.
+- **Sounding signature** — the `Signature` store plus Transport's private `soundingTimeline` snapshot. Audio and display read this. It syncs from the configured timeline only at boundaries: `start()` from stopped, `jumpToTime`, measure entry during playback, and `loopStart`. While playing, an edit therefore applies at the next loop wrap, never mid-measure. While stopped, Settings calls `Transport.syncSoundingSignature()` (guarded, a no-op while playing), which refreshes the sounding snapshot and pushes the current measure's signature, so the stopped display updates at once and `Start` never flashes back to a previous value; while playing the edit still applies at the next loop wrap, never mid-measure.
 
 Tempo is live: the Tempo store signal is synced to `transport.bpm.value` by a Transport effect, so BPM changes apply from the next beats without restart.
 
-`VisualizationScreen` derives its beat count solely from the sounding store (`signatureService.num()`) and its current beat from `Transport.time()`. `BeatSpaces` is a props-only component and was unchanged by the port.
+`VisualizationScreen` derives its beat count solely from the sounding store (`signatureService.num()`) and its current beat from `metronomeService.currentBeat()`. `BeatSpaces` is a props-only component and was unchanged by the port.
 
 ## Scheduler Model
 
