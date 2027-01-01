@@ -134,14 +134,14 @@ it('WHEN no current beat is supplied it marks beat 1 as current', () => {
 	}
 });
 
-it('WHEN beats are rendered the list exposes the beat count as a --beats custom property', () => {
+it('WHEN beats are rendered the list exposes the beat count as a --__beats custom property', () => {
 	const { container, dispose } = renderBeatSpaces(12);
 
 	try {
 		const list = container.querySelector('ol');
 
 		expect(list?.getAttribute('aria-label')).toBe('Beats');
-		expect(list?.style.getPropertyValue('--beats')).toBe('12');
+		expect(list?.style.getPropertyValue('--__beats')).toBe('12');
 	} finally {
 		dispose();
 	}

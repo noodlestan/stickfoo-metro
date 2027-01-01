@@ -23,7 +23,7 @@ export const BeatSpaces: Component<BeatSpacesProps> = props => {
 	const beatNumbers = () => Array.from({ length: props.beatsPerMeasure }, (_, index) => index + 1);
 
 	return (
-		<ol class={styles.BeatSpaces} aria-label="Beats" style={{ '--beats': props.beatsPerMeasure }}>
+		<ol class={styles.BeatSpaces} aria-label="Beats" style={{ '--__beats': props.beatsPerMeasure }}>
 			<For each={beatNumbers()}>
 				{beat => (
 					<li class={styles['-Space']} data-state={getBeatState(beat, props.currentBeat ?? 1)}>
