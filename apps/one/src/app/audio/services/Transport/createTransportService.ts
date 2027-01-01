@@ -8,7 +8,7 @@ import {
 	nextDivision,
 	toToneTime,
 } from '../../time/utils';
-import type { FooInterval, FooTime, TimelineTrack, TransportLoop } from '../../types';
+import type { FooInterval, FooMeasure, FooTime, TimelineTrack, TransportLoop } from '../../types';
 import { findFirstMeasure, findMeasure, getLoopWindow } from '../Timeline';
 
 import { TRANSPORT_MAX_TONE_TIME, TRANSPORT_START } from './constants';
@@ -44,6 +44,16 @@ export function createTransportService(
 	const skipListeners = new Set<(time: FooTime) => void>();
 
 	let soundingTimeline: TimelineTrack = timelineService.createTimelineTrack();
+	let lastSyncedMeasureIndex: number | undefined;
+
+	function syncSignature(measure: FooMeasure): void {
+		if (measure.index === lastSyncedMeasureIndex) {
+			return;
+		}
+
+		lastSyncedMeasureIndex = measure.index;
+		signatureService.setSignature(measure.signature);
+	}
 
 	function setLoopOn(on: boolean): void {
 		setLoop(previousLoop => ({ ...previousLoop, on }));
@@ -66,6 +76,7 @@ export function createTransportService(
 		transport.position = toToneTime(soundingTimeline, target);
 		setTime(target);
 		signatureService.setSignature(measure.signature);
+		lastSyncedMeasureIndex = measure.index;
 		resetSchedules(target);
 	}
 
@@ -82,6 +93,14 @@ export function createTransportService(
 	function start(): void {
 		if (!isPlaying()) {
 			soundingTimeline = timelineService.createTimelineTrack();
+			const firstMeasure = findFirstMeasure(soundingTimeline);
+
+			if (firstMeasure) {
+				// Refreshing the timeline is a sync boundary, so re-push its
+				// first signature even when the measure index is unchanged.
+				lastSyncedMeasureIndex = undefined;
+				syncSignature(firstMeasure);
+			}
 		}
 
 		transport.start();
@@ -135,10 +154,7 @@ export function createTransportService(
 
 		if (measure) {
 			setTime(currentTime);
-
-			if (currentTime.beat === 0 && currentTime.frame === 0) {
-				signatureService.setSignature(measure.signature);
-			}
+			syncSignature(measure);
 		}
 
 		return {
@@ -180,6 +196,7 @@ export function createTransportService(
 
 		resetSchedules(loopStartTime);
 		signatureService.setSignature(firstMeasure.signature);
+		lastSyncedMeasureIndex = firstMeasure.index;
 		setTime(loopStartTime);
 		setLoopCount(count => count + 1);
 		skipListeners.forEach(listener => {

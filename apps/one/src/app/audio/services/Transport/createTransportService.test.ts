@@ -324,7 +324,39 @@ it('WHEN the service stops it pauses, rewinds to the start, and pushes the first
 	expect(signatureService.div()).toBe(4);
 });
 
-it('WHEN ticks arrive it changes the signature store only at barlines', () => {
+it('WHEN start is called from stopped after the timeline signature changes THEN it pushes the new signature immediately', () => {
+	let currentTimeline = makeTimelineFixture([
+		makeMeasureFixture({ signature: { num: 4, div: 4 } }),
+		makeMeasureFixture({ index: 1, startBeat: 104, end: true, signature: { num: 4, div: 4 } }),
+	]);
+	const timelineService: TimelineService = { createTimelineTrack: () => currentTimeline };
+	const signatureService = createSignatureService();
+	const transportService = createTransportService({
+		timelineService,
+		signatureService,
+		tempoService: createTempoService(),
+	});
+
+	expect(signatureService.num()).toBe(4);
+
+	currentTimeline = makeTimelineFixture([
+		makeMeasureFixture({ beats: 3, signature: { num: 3, div: 4 } }),
+		makeMeasureFixture({
+			index: 1,
+			startBeat: 103,
+			beats: 3,
+			end: true,
+			signature: { num: 3, div: 4 },
+		}),
+	]);
+
+	transportService.start();
+
+	expect(signatureService.num()).toBe(3);
+	expect(signatureService.div()).toBe(4);
+});
+
+it('WHEN ticks arrive it changes the signature store on entering a measure, regardless of frame, and only once per measure', () => {
 	const timeline = makeTimelineFixture([
 		makeMeasureFixture({ signature: { num: 4, div: 4 } }),
 		makeMeasureFixture({
@@ -346,18 +378,31 @@ it('WHEN ticks arrive it changes the signature store only at barlines', () => {
 
 	signatureService.setSignature({ num: 2, div: 4 });
 
+	// Still inside the already-synced first measure: no push before entering
+	// the next measure, even at the exact barline position.
 	transportMock.position = '100:0:2';
 	tick(1);
 	expect(signatureService.num()).toBe(2);
-	expect(signatureService.div()).toBe(4);
 
 	transportMock.position = '100:0:0';
 	tick(1.25);
-	expect(signatureService.num()).toBe(4);
+	expect(signatureService.num()).toBe(2);
+
+	// Entering measure 1 mid-frame pushes that measure's signature.
+	transportMock.position = '104:0:2';
+	tick(1.5);
+	expect(signatureService.num()).toBe(3);
 	expect(signatureService.div()).toBe(4);
 
-	transportMock.position = '104:0:0';
-	tick(1.5);
+	// Further ticks inside measure 1 do not re-push.
+	signatureService.setSignature({ num: 2, div: 4 });
+	transportMock.position = '105:0:0';
+	tick(1.75);
+	expect(signatureService.num()).toBe(2);
+
+	// Entering measure 2 mid-frame pushes again.
+	transportMock.position = '107:0:2';
+	tick(2);
 	expect(signatureService.num()).toBe(3);
 	expect(signatureService.div()).toBe(4);
 });

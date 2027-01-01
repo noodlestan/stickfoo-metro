@@ -276,6 +276,21 @@ it('WHEN div changes while playing it adds the subdivision on the next beat', as
 	expect(calls[1]?.scheduledTime).toBeCloseTo(1.65);
 });
 
+it('WHEN the transport pauses itself at the end measure THEN the metronome playing state follows the transport', async () => {
+	const { metronomeService, transportService } = makeMetronomeService();
+
+	await metronomeService.start();
+
+	expect(metronomeService.isPlaying).toBe(transportService.isPlaying);
+	expect(metronomeService.isPlaying()).toBe(true);
+
+	tickAt('105:0:0', 2);
+
+	expect(transportPauseMock).toHaveBeenCalled();
+	expect(transportService.isPlaying()).toBe(false);
+	expect(metronomeService.isPlaying()).toBe(false);
+});
+
 it('WHEN playback stops it unschedules so further ticks record no sampler calls', async () => {
 	const { metronomeService } = makeMetronomeService();
 	const sampler = getMetronomeSampler();

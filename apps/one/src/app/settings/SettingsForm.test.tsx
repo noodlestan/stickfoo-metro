@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
 import { ContextRootProvider, createContextRoot } from '@no-comply/solid-contexts';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
 import { songService } from '../audio/services/Song';
 import { DEFAULT_PART_ID, songPartsService } from '../audio/services/SongParts';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
+import { transportService } from '../audio/services/Transport';
 import type { FooSignature } from '../audio/types';
 
 import { SettingsForm } from './SettingsForm';
+
+vi.mock('tone', async () => {
+	const { transportMock: mockedTransport } =
+		await import('../../test/helpers/transport/transportMock');
+
+	return { getTransport: () => mockedTransport };
+});
 
 let dispose: (() => void) | undefined;
 
@@ -17,6 +25,7 @@ afterEach(() => {
 	dispose?.();
 	dispose = undefined;
 	document.body.innerHTML = '';
+	transportService.stop();
 	tempoService.setBpm(DEFAULT_BPM);
 	songService.updatePartSignature(DEFAULT_PART_ID, {
 		num: DEFAULT_SIG_NUM,
@@ -88,12 +97,13 @@ it('ignores an empty value', () => {
 	expect(tempoService.bpm()).toBe(120);
 });
 
-it('applies a valid numerator to the configured signature without changing the sounding signature', () => {
+it('applies a valid numerator to the configured signature and updates the sounding signature immediately while stopped', () => {
 	renderForm();
 	const input = findControl<HTMLInputElement>('Beats per measure');
 	setValue(input, '3');
 	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
-	expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
+	expect(signatureService.num()).toBe(3);
+	expect(signatureService.div()).toBe(DEFAULT_SIG_DIV);
 });
 
 it('ignores unsupported numerators leaving the configured signature unchanged', () => {
@@ -105,13 +115,23 @@ it('ignores unsupported numerators leaving the configured signature unchanged', 
 	}
 });
 
-it('applies a supported beat unit to the configured signature without changing the sounding signature', () => {
+it('applies a supported beat unit to the configured signature and updates the sounding signature immediately while stopped', () => {
 	renderForm();
 	const select = findControl<HTMLSelectElement>('Beat unit');
 	select.value = '8';
 	select.dispatchEvent(new Event('change', { bubbles: true }));
 	expect(configuredSignature()).toEqual({ num: DEFAULT_SIG_NUM, div: 8 });
-	expect(signatureService.div()).toBe(DEFAULT_SIG_DIV);
+	expect(signatureService.div()).toBe(8);
+	expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
+});
+
+it('applies a valid numerator only to the configured signature while playing', () => {
+	transportService.start();
+	renderForm();
+	const input = findControl<HTMLInputElement>('Beats per measure');
+	setValue(input, '3');
+	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
+	expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
 });
 
 it('renders the current signature', () => {

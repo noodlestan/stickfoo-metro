@@ -302,6 +302,54 @@ it('WHEN scheduled callbacks fire the flash spaces advance, Stop resets to beat 
 	}
 });
 
+it('WHEN a signature edit is applied while stopped THEN the display shows the new beat count and pressing Start keeps it', async () => {
+	const sampler = findSamplerBySource('/audio/metronome/click.wav');
+	sampler.options.onload();
+
+	const restoreMatchMedia = installMatchMediaStub();
+	const restoreDialogMethods = installDialogMethodsStub();
+	window.history.replaceState(null, '', '/');
+	const dispose = render(() => <App />, document.body);
+
+	try {
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 1 of 4');
+		expect(document.body.textContent).toContain('Stopped');
+
+		// Mirrors the stopped branch of SettingsForm: configure the part and
+		// push the sounding store immediately.
+		songService.updatePartSignature(DEFAULT_PART_ID, { num: 3, div: 4 });
+		signatureService.setSignature({ num: 3, div: 4 });
+		await flushAsync();
+
+		expect(document.body.textContent).toContain('Beat 1 of 3');
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+
+		findButton('Start metronome').click();
+		await vi.waitFor(() => {
+			expect(metronomeService.isPlaying()).toBe(true);
+		});
+		await flushAsync();
+
+		expect(document.body.textContent).toContain('Playing');
+		expect(document.body.textContent).toContain('Beat 1 of 3');
+		expect(beatStates()).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
+
+		tickAt('100:0:0', 1.25);
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 1 of 3');
+
+		tickAt('101:0:0', 1.5);
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 2 of 3');
+		expect(beatStates()).toEqual(['is-previous', 'is-current', 'is-upcoming']);
+	} finally {
+		dispose();
+		restoreDialogMethods();
+		restoreMatchMedia();
+	}
+});
+
 it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat count until loopStart fires', async () => {
 	const sampler = findSamplerBySource('/audio/metronome/click.wav');
 	sampler.options.onload();

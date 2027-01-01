@@ -20,7 +20,6 @@ export function createMetronomeService(
 	});
 
 	const [isOn, setIsOn] = createSignal(false);
-	const [isPlaying, setIsPlaying] = createSignal(false);
 	let playbackGeneration = 0;
 
 	const tick = (currentTime: number, time: FooTime): void => {
@@ -39,26 +38,24 @@ export function createMetronomeService(
 	createTransportSchedule(transportService, tick, 'beat', () => isOn());
 
 	async function start(): Promise<void> {
-		if (isPlaying()) {
+		if (transportService.isPlaying()) {
 			return;
 		}
 
 		const generation = playbackGeneration;
 		await toneService.start();
 
-		if (generation !== playbackGeneration || isPlaying()) {
+		if (generation !== playbackGeneration || transportService.isPlaying()) {
 			return;
 		}
 
 		transportService.start();
 		setIsOn(true);
-		setIsPlaying(true);
 	}
 
 	function stop(): void {
 		playbackGeneration += 1;
 		setIsOn(false);
-		setIsPlaying(false);
 		transportService.stop();
 	}
 
@@ -69,7 +66,7 @@ export function createMetronomeService(
 	};
 
 	return {
-		isPlaying,
+		isPlaying: transportService.isPlaying,
 		currentBeat,
 		start,
 		stop,

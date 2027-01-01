@@ -6,10 +6,12 @@ import {
 	DEFAULT_SIG_NUM,
 	SUPPORTED_SIG_DIVS,
 	SUPPORTED_SIG_NUMS,
+	signatureService,
 } from '../audio/services/Signature';
 import { songService } from '../audio/services/Song';
 import { DEFAULT_PART_ID, songPartsService } from '../audio/services/SongParts';
 import { MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
+import { transportService } from '../audio/services/Transport';
 import type { FooSignature } from '../audio/types';
 
 function parseNumber(value: string): number | undefined {
@@ -26,17 +28,25 @@ function configuredSignature(): FooSignature {
 	);
 }
 
+function updateConfiguredSignature(nextSignature: FooSignature): void {
+	songService.updatePartSignature(DEFAULT_PART_ID, nextSignature);
+
+	if (!transportService.isPlaying()) {
+		signatureService.setSignature(nextSignature);
+	}
+}
+
 function handleNumChange(value: string): void {
 	const num = parseNumber(value);
 	if (num !== undefined && Number.isInteger(num) && SUPPORTED_SIG_NUMS.includes(num)) {
-		songService.updatePartSignature(DEFAULT_PART_ID, { ...configuredSignature(), num });
+		updateConfiguredSignature({ ...configuredSignature(), num });
 	}
 }
 
 function handleDivChange(value: string): void {
 	const div = parseNumber(value);
 	if (div !== undefined && SUPPORTED_SIG_DIVS.includes(div)) {
-		songService.updatePartSignature(DEFAULT_PART_ID, { ...configuredSignature(), div });
+		updateConfiguredSignature({ ...configuredSignature(), div });
 	}
 }
 

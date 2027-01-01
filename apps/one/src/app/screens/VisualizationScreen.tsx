@@ -2,7 +2,6 @@ import { Button, Display } from '@no-comply/standard-ui';
 import { useNavigate } from '@solidjs/router';
 import { type Component, Show, createSignal } from 'solid-js';
 
-import { currentMeasureService } from '../audio/services/CurrentMeasure';
 import { metronomeService } from '../audio/services/Metronome';
 import { signatureService } from '../audio/services/Signature';
 import { transportService } from '../audio/services/Transport';
@@ -43,10 +42,7 @@ export const VisualizationScreen: Component = () => {
 		setHasStartError(false);
 	}
 
-	const beatsPerMeasure = (): number =>
-		transportService.isPlaying()
-			? signatureService.num()
-			: (currentMeasureService.currentMeasure()?.signature.num ?? signatureService.num());
+	const beatsPerMeasure = (): number => signatureService.num();
 
 	const currentBeat = (): number => {
 		const time = transportService.time();
