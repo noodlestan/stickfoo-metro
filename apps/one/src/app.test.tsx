@@ -88,72 +88,32 @@ it('WHEN App mounts at the default route THEN it renders the default four beat s
 	}
 });
 
-it('WHEN Settings is opened and closed it preserves the Visualization screen', async () => {
+it('WHEN Edit is opened and closed it preserves the shell and the Visualization landmark', async () => {
 	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
-		const visualizationLandmarks = findLandmarksByAccessibleName(container, 'Visualization');
-		const headings = findHeadings(container);
-		const buttons = container.querySelectorAll('button');
-		const buttonNames = Array.from(buttons, button => button.textContent?.trim() ?? '');
-
-		expect(visualizationLandmarks).toHaveLength(1);
-		expect(
-			visualizationLandmarks[0]?.querySelector('section[aria-label="Beat spaces"]'),
-		).not.toBeNull();
-		expect(visualizationLandmarks[0]?.querySelector('section[aria-label="Controls"]')).toBeNull();
-		expect(headings).toHaveLength(1);
-		expect(headings[0]?.textContent).toBe('Metro One');
-		expect(buttonNames).toEqual(['Options', 'Play']);
-		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
+		expect(container.querySelectorAll('button').length).toBeGreaterThan(0);
+		expect(findButtonsByAccessibleName(container, 'Options')).toHaveLength(1);
+		expect(findButtonsByAccessibleName(container, 'Play')).toHaveLength(1);
 
 		findButtonsByAccessibleName(container, 'Options')[0]?.click();
 		await flushAsync();
 
-		const settingsTriggers = findButtonsByAccessibleName(container, 'Settings');
-		const aboutTriggers = findButtonsByAccessibleName(container, 'About');
-
-		expect(settingsTriggers).toHaveLength(1);
-		expect(aboutTriggers).toHaveLength(1);
-		expect(settingsTriggers[0]?.getAttribute('aria-haspopup')).toBe('dialog');
-		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
-
-		settingsTriggers[0]?.focus();
-		settingsTriggers[0]?.click();
+		const editButtons = findButtonsByAccessibleName(container, 'Edit');
+		expect(editButtons).toHaveLength(1);
+		editButtons[0]?.click();
 		await flushAsync();
 
-		const settingsDialogs =
-			container.querySelectorAll<HTMLDialogElement>('dialog[aria-labelledby]');
-		const settingsDialog = settingsDialogs[0];
-
-		expect(settingsDialogs).toHaveLength(1);
-		expect(settingsDialog?.open).toBe(true);
-		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('true');
-		const settingsTitle = settingsDialog?.querySelector('[id]');
-		expect(settingsTitle?.textContent?.trim()).toBe('Settings');
-		expect(settingsDialog?.getAttribute('aria-labelledby')).toBe(settingsTitle?.id);
-		const dialogLabels = Array.from(settingsDialog?.querySelectorAll('label') ?? []);
-		const tempoLabel = dialogLabels.find(label => label.textContent?.trim() === 'Tempo (BPM)');
-		expect(tempoLabel).toBeDefined();
-		const tempoInput =
-			tempoLabel?.htmlFor === undefined ? null : document.getElementById(tempoLabel.htmlFor);
-		expect(tempoInput).toBeInstanceOf(HTMLInputElement);
-		const numLabel = dialogLabels.find(label => label.textContent?.trim() === 'Beats per measure');
-		expect(numLabel).toBeDefined();
-		const divLabel = dialogLabels.find(label => label.textContent?.trim() === 'Beat unit');
-		expect(divLabel).toBeDefined();
-
-		const closeButtons =
-			settingsDialog === undefined ? [] : findButtonsByAccessibleName(settingsDialog, 'Close');
-
-		expect(closeButtons).toHaveLength(1);
-		closeButtons[0]?.click();
-		await flushAsync();
-
+		expect(container.querySelector('[data-edit-ui]')).not.toBeNull();
 		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
-		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
-		expect(document.activeElement).toBe(settingsTriggers[0]);
+		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(0);
+
+		findButtonsByAccessibleName(container, 'Visualisation')[0]?.click();
+		await flushAsync();
+
+		expect(container.querySelector('[data-edit-ui]')).toBeNull();
 		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(1);
+		expect(findBeatSpaces(container)).toHaveLength(4);
 	} finally {
 		dispose();
 	}

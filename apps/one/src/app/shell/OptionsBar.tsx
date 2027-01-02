@@ -10,11 +10,11 @@ import type { VisualisationId } from './types';
 export type OptionsBarProps = {
 	isOpen: boolean;
 	isPinned: boolean;
-	isSettingsOpen: boolean;
+	isEditing: boolean;
 	visualisation: VisualisationId;
 	onToggleOpen: () => void;
 	onTogglePin: () => void;
-	onOpenSettings: () => void;
+	onToggleEditing: () => void;
 	onAboutPress: () => void;
 	onVisualisationChange: (visualisation: VisualisationId) => void;
 };
@@ -29,9 +29,6 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 	let barElement: HTMLDivElement | undefined;
 
 	function handleMouseLeave(): void {
-		if (props.isSettingsOpen) {
-			return;
-		}
 		if (barElement?.contains(document.activeElement)) {
 			return;
 		}
@@ -114,12 +111,8 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 							</Select>
 						)}
 					</Field>
-					<Button
-						aria-haspopup="dialog"
-						aria-expanded={props.isSettingsOpen}
-						onPress={props.onOpenSettings}
-					>
-						Settings
+					<Button aria-expanded={props.isEditing} onPress={props.onToggleEditing}>
+						{props.isEditing ? 'Visualisation' : 'Edit'}
 					</Button>
 					<Button onPress={props.onAboutPress}>About</Button>
 					<Button onPress={props.onTogglePin}>{props.isPinned ? 'Unpin' : 'Pin'}</Button>

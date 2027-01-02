@@ -24,11 +24,11 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 ## VisualizationScreen
 
-**Responsibility:** Render the default `/` screen as the 100% shell stage around the `Flash` visualisation, derive the displayed beat count and current beat, own shell bar/dialog visibility state, and navigate to About.
+**Responsibility:** Render the default `/` screen as the 100% shell stage around the `Flash` visualisation, derive the displayed beat count and current beat, own shell bar and stage (visualisation/edit) state, and navigate to About.
 
 **Location:** `apps/one/src/app/screens/VisualizationScreen.tsx`
 
-**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot of `Flash` inside the shell stage. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen). It renders `OptionsBar` (tempo slider/steppers, Settings dialog trigger, About, Pin) and `PlayPauseOverlay` (Play/Pause toggle reusing the metronome start/stop handlers, the polite `Playing`/`Stopped` live region, `Beat X of Y`, and the `Failed to start metronome.` alert when `metronomeService.start()` rejects), and navigates to `/about`.
+**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot of `Flash` inside the shell stage. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen). It renders `OptionsBar` (tempo slider/steppers, visualisation selector, Edit toggle, About, Pin) and `PlayPauseOverlay` (Play/Pause toggle reusing the metronome start/stop handlers, the polite `Playing`/`Stopped` live region, `Beat X of Y`, and the `Failed to start metronome.` alert when `metronomeService.start()` rejects), and navigates to `/about`. The stage swaps between the visualisation and `EditUI` while both overlays persist.
 
 ## Flash
 
@@ -45,22 +45,6 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 **Location:** `apps/one/src/app/flash/BeatSpaces.tsx` (styles in `apps/one/src/app/flash/BeatSpaces.module.scss`)
 
 **Relationships:** A props-only component taking `beatsPerMeasure` and an optional `currentBeat` (defaulting to 1). It renders an ordered list (`aria-label="Beats"`) whose items carry `data-state` (`is-current`, `is-previous`, or `is-upcoming`, from `getBeatState`) and the `--__beats` custom property used to size the numbers. In the styles, the current space is white, previous beats are gray, upcoming beats are black, and every number is centred in red bold type.
-
-## SettingsTrigger
-
-**Responsibility:** Render the Settings button and expose dialog semantics and current expanded state.
-
-**Location:** `apps/one/src/app/settings/SettingsTrigger.tsx`
-
-**Relationships:** Receives visibility and open-handler props from `VisualizationScreen`.
-
-## SettingsDialog
-
-**Responsibility:** Render the Settings modal shell hosting the live settings form, and the Close action.
-
-**Location:** `apps/one/src/app/settings/SettingsDialog.tsx`
-
-**Relationships:** Receives visibility and close-handler props from `VisualizationScreen`. It renders `MeasureGroup` inside the modal and passes `props.onClose` as the modal's `onClose` so parent state stays in sync for ESC and backdrop dismissals, which bypass the discard path. It uses `deferDetachedDialogShow` as a temporary workaround for the installed Standard UI dialog behavior; the helper is pending an upstream fix.
 
 ## MeasureGroup
 

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { findButtonByAccessibleName } from '../../test/helpers/browser/findButtonByAccessibleName';
 import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
 import { flushAsync } from '../../test/helpers/browser/flushAsync';
 import { renderApplication } from '../../test/helpers/browser/renderApplication';
@@ -61,19 +60,16 @@ function findButton(label: string): HTMLButtonElement {
 	return button;
 }
 
-function findSettingsTrigger(container: HTMLElement): HTMLButtonElement {
+async function openEditUI(): Promise<void> {
 	findButton('Options').click();
-	return findButtonByAccessibleName(container, 'Settings');
+	await flushAsync();
+	findButton('Edit').click();
+	await flushAsync();
 }
 
-function findSettingsDialog(container: HTMLElement): HTMLDialogElement {
-	const dialog = container.querySelector<HTMLDialogElement>('dialog[aria-labelledby]');
-
-	if (dialog === null) {
-		throw new Error('Expected the Settings dialog to be rendered.');
-	}
-
-	return dialog;
+async function closeEditUI(): Promise<void> {
+	findButton('Visualisation').click();
+	await flushAsync();
 }
 
 function countRepeats(interval: string): number {
@@ -327,21 +323,16 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 
-		findSettingsTrigger(container).click();
-		await flushAsync();
+		await openEditUI();
 
-		const dialog = findSettingsDialog(container);
-
-		setInputValue(findLabelledControl<HTMLInputElement>(dialog, 'Beats per measure'), '3');
-		await flushAsync();
-
-		findButtonByAccessibleName(dialog, 'Close').click();
-		await flushAsync();
-
-		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
+		setInputValue(findLabelledControl<HTMLInputElement>(document, 'Beats per measure'), '3');
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Beat 1 of 3');
+
+		await closeEditUI();
+		await flushAsync();
+
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 
 		await startMetronome();
@@ -377,17 +368,14 @@ it('WHEN beat unit is edited while stopped THEN Start keeps four beat spaces and
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 
-		findSettingsTrigger(container).click();
+		await openEditUI();
+
+		setSelectValue(findLabelledControl<HTMLSelectElement>(document, 'Beat unit'), '8');
 		await flushAsync();
 
-		const dialog = findSettingsDialog(container);
+		expect(findLabelledControl<HTMLSelectElement>(document, 'Beat unit').value).toBe('8');
 
-		setSelectValue(findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit'), '8');
-		await flushAsync();
-
-		expect(findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit').value).toBe('8');
-
-		findButtonByAccessibleName(dialog, 'Close').click();
+		await closeEditUI();
 		await flushAsync();
 
 		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(4);
@@ -433,15 +421,12 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 			'is-upcoming',
 		]);
 
-		findSettingsTrigger(container).click();
+		await openEditUI();
+
+		setInputValue(findLabelledControl<HTMLInputElement>(document, 'Beats per measure'), '3');
 		await flushAsync();
 
-		const playingDialog = findSettingsDialog(container);
-
-		setInputValue(findLabelledControl<HTMLInputElement>(playingDialog, 'Beats per measure'), '3');
-		await flushAsync();
-
-		findButtonByAccessibleName(playingDialog, 'Close').click();
+		await closeEditUI();
 		await flushAsync();
 
 		expect(transportMock.loopEnd).toBe('104:0:0');
@@ -474,27 +459,23 @@ it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat 
 	}
 });
 
-it('WHEN Settings is opened while stopped THEN editing beats per measure and tempo reaches the services and the Flash beat spaces', async () => {
+it('WHEN Edit is opened while stopped THEN Measure editing reaches the services and the Flash beat spaces', async () => {
 	const { container, dispose } = await renderApplication();
 
 	try {
 		expect(document.body.textContent).toContain('Stopped');
 		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
 
-		findSettingsTrigger(container).click();
-		await flushAsync();
+		await openEditUI();
 
-		const dialog = findSettingsDialog(container);
-		const labelledById = dialog.getAttribute('aria-labelledby');
-		const dialogTitle =
-			labelledById === null ? null : dialog.ownerDocument.getElementById(labelledById);
+		expect(container.querySelector('[data-edit-ui]')).not.toBeNull();
 
-		expect(dialog.open).toBe(true);
-		expect(dialogTitle?.textContent?.trim()).toBe('Settings');
-
-		const tempoInput = findLabelledControl<HTMLInputElement>(dialog, 'Tempo (BPM)');
-		const beatsPerMeasureInput = findLabelledControl<HTMLInputElement>(dialog, 'Beats per measure');
-		const beatUnitSelect = findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit');
+		const tempoInput = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+		const beatsPerMeasureInput = findLabelledControl<HTMLInputElement>(
+			document,
+			'Beats per measure',
+		);
+		const beatUnitSelect = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 
 		expect(tempoInput).toBeInstanceOf(HTMLInputElement);
 		expect(beatsPerMeasureInput).toBeInstanceOf(HTMLInputElement);
@@ -503,19 +484,16 @@ it('WHEN Settings is opened while stopped THEN editing beats per measure and tem
 		setInputValue(beatsPerMeasureInput, '3');
 		await flushAsync();
 
-		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(3);
-		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
-
 		setInputValue(tempoInput, '140');
 		await flushAsync();
 
 		expect(transportBpmMock.value).toBe(140);
 		expect(document.body.textContent).toContain('Stopped');
 
-		findButtonByAccessibleName(dialog, 'Close').click();
-		await flushAsync();
+		await closeEditUI();
 
-		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
+		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(3);
+		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 		expect(container.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
 	} finally {
 		dispose();

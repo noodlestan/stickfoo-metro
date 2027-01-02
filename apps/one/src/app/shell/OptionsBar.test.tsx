@@ -30,47 +30,6 @@ function dispatchMouseLeave(container: HTMLElement): void {
 	wrapper.dispatchEvent(new MouseEvent('mouseleave'));
 }
 
-it('WHEN Settings is open THEN pointer leaving the options wrapper keeps the bar, trigger, and focus', async () => {
-	const { container, dispose } = await renderApplication();
-
-	try {
-		findButtonsByAccessibleName(container, 'Options')[0]?.click();
-		await flushAsync();
-
-		const settingsTrigger = findButtonsByAccessibleName(container, 'Settings')[0];
-
-		expect(settingsTrigger).toBeDefined();
-		settingsTrigger?.focus();
-		settingsTrigger?.click();
-		await flushAsync();
-
-		const dialog = container.querySelector<HTMLDialogElement>('dialog[aria-labelledby]');
-
-		expect(dialog?.open).toBe(true);
-
-		const closeButton = findButtonsByAccessibleName(container, 'Close')[0];
-
-		expect(closeButton).toBeDefined();
-		closeButton?.focus();
-		expect(document.activeElement).toBe(closeButton);
-
-		dispatchMouseLeave(container);
-
-		expect(container.querySelector('[data-options-bar]')).not.toBeNull();
-		expect(findButtonsByAccessibleName(container, 'Settings')).toHaveLength(1);
-		expect(container.querySelector<HTMLDialogElement>('dialog[aria-labelledby]')?.open).toBe(true);
-		expect(document.activeElement).toBe(closeButton);
-
-		closeButton?.click();
-		await flushAsync();
-
-		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
-		expect(document.activeElement).toBe(settingsTrigger);
-	} finally {
-		dispose();
-	}
-});
-
 it('WHEN a control inside the options bar holds focus THEN pointer leaving the wrapper keeps the bar and focus', async () => {
 	const { container, dispose } = await renderApplication();
 
@@ -87,7 +46,7 @@ it('WHEN a control inside the options bar holds focus THEN pointer leaving the w
 		dispatchMouseLeave(container);
 
 		expect(container.querySelector('[data-options-bar]')).not.toBeNull();
-		expect(findButtonsByAccessibleName(container, 'Settings')).toHaveLength(1);
+		expect(findButtonsByAccessibleName(container, 'Edit')).toHaveLength(1);
 		expect(document.activeElement).toBe(increaseButton);
 	} finally {
 		dispose();

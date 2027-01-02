@@ -1,0 +1,13 @@
+@layer app {
+  .OptionGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+    border-block-end: 1px solid CanvasText;
+  }
+
+  .Content {
+    padding-inline-start: 0.5rem;
+  }
+}

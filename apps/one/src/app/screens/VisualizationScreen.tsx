@@ -2,8 +2,8 @@ import { useNavigate } from '@solidjs/router';
 import { type Component, Show, createSignal } from 'solid-js';
 
 import { useAudioServices } from '../../providers/AudioServices';
+import { EditUI } from '../edit-ui/EditUI';
 import { BeatSpaces, Flash } from '../flash';
-import { SettingsDialog } from '../settings';
 import { OptionsBar, PlayPauseOverlay } from '../shell';
 import type { VisualisationId } from '../shell/types';
 import { LedSpaces } from '../visualisations/leds/LedSpaces';
@@ -12,18 +12,14 @@ import styles from './VisualizationScreen.module.scss';
 
 export const VisualizationScreen: Component = () => {
 	const { metronomeService, signatureService, transportService } = useAudioServices();
-	const [isSettingsOpen, setSettingsOpen] = createSignal(false);
+	const [isEditing, setEditing] = createSignal(false);
 	const [isOptionsOpen, setOptionsOpen] = createSignal(false);
 	const [isOptionsPinned, setOptionsPinned] = createSignal(false);
 	const [visualisation, setVisualisation] = createSignal<VisualisationId>('flash');
 	const navigate = useNavigate();
 
-	function handleOpenSettings(): void {
-		setSettingsOpen(true);
-	}
-
-	function handleCloseSettings(): void {
-		setSettingsOpen(false);
+	function handleToggleEditing(): void {
+		setEditing(editing => !editing);
 	}
 
 	function handleOpenAboutPress(): void {
@@ -43,33 +39,42 @@ export const VisualizationScreen: Component = () => {
 	return (
 		<div class={styles.Stage} data-shell-stage data-visualisation-mode={visualisation()}>
 			<h1 class={styles.VisuallyHidden}>Metro One</h1>
-			<Flash
-				beatSpaces={
-					<Show
-						when={visualisation() === 'leds'}
-						fallback={
-							<BeatSpaces
+			<Show
+				when={!isEditing()}
+				fallback={
+					<section class={styles.EditStage} aria-label="Edit" data-edit-stage>
+						<EditUI />
+					</section>
+				}
+			>
+				<Flash
+					beatSpaces={
+						<Show
+							when={visualisation() === 'leds'}
+							fallback={
+								<BeatSpaces
+									beatsPerMeasure={beatsPerMeasure()}
+									currentBeat={metronomeService.currentBeat()}
+								/>
+							}
+						>
+							<LedSpaces
 								beatsPerMeasure={beatsPerMeasure()}
 								currentBeat={metronomeService.currentBeat()}
+								loopCount={transportService.loopCount()}
 							/>
-						}
-					>
-						<LedSpaces
-							beatsPerMeasure={beatsPerMeasure()}
-							currentBeat={metronomeService.currentBeat()}
-							loopCount={transportService.loopCount()}
-						/>
-					</Show>
-				}
-			/>
+						</Show>
+					}
+				/>
+			</Show>
 			<OptionsBar
 				isOpen={isOptionsOpen()}
 				isPinned={isOptionsPinned()}
-				isSettingsOpen={isSettingsOpen()}
+				isEditing={isEditing()}
 				visualisation={visualisation()}
 				onToggleOpen={handleToggleOptions}
 				onTogglePin={handleTogglePin}
-				onOpenSettings={handleOpenSettings}
+				onToggleEditing={handleToggleEditing}
 				onAboutPress={handleOpenAboutPress}
 				onVisualisationChange={setVisualisation}
 			/>
@@ -77,7 +82,6 @@ export const VisualizationScreen: Component = () => {
 				beatsPerMeasure={beatsPerMeasure()}
 				currentBeat={metronomeService.currentBeat()}
 			/>
-			<SettingsDialog show={isSettingsOpen()} onClose={handleCloseSettings} />
 		</div>
 	);
 };
