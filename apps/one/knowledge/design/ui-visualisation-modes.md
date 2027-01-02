@@ -22,7 +22,7 @@ Full-screen beat spaces: one space per beat, current/previous/upcoming states, b
 - beat number weight `700` (select `400`/`700`)
 - beat number size `70vmin` (`RangeInput` 30–120vmin, step 5)
 
-See `components.md` (iteration 2) for component ownership.
+See [components](components.md) for component ownership.
 
 ## LEDs (delivered)
 

@@ -48,4 +48,4 @@
 
 **Status:** Adopted
 
-**Decision:** Keep the implementation self-contained: explicit entry-point graph construction is delivered by `AudioServicesProvider`/`createAudioServices` (Phase #1, see D1 in [workarounds and technical debt](../design/workarounds-and-technical-debt.md)), while Tone transport injection into `createTransportService` remains deferred; completion of the shell does not trigger extraction.
+**Decision:** Keep the implementation self-contained: explicit entry-point graph construction is delivered by `AudioServicesProvider`/`createAudioServices` (see D1 in [workarounds and technical debt](../design/workarounds-and-technical-debt.md)), while Tone transport injection into `createTransportService` remains deferred; completion of the shell does not trigger extraction.

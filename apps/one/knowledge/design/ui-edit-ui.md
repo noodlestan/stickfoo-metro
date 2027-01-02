@@ -18,7 +18,7 @@ Expanded by default. Delivered labels and bounds from `MeasureGroup.tsx`:
 - `Beats per measure` (1–12 integers)
 - `Beat unit` (`2`, `4`, `8`, `16`)
 
-Point to `components.md` (iteration 2) for `MeasureGroup` ownership and `musical-service-layer.md` for live-tempo / stopped-immediate / next-loop signature semantics.
+Point to [components](components.md) for `MeasureGroup` ownership and `musical-service-layer.md` for live-tempo / stopped-immediate / next-loop signature semantics.
 
 ### Practice Time
 
@@ -66,7 +66,7 @@ Mute applies to playback in whichever mode is active; it is one shared group, no
 - **Accent amount** — a slider for the volume difference between accented and non-accented beats (accent velocity as a percentage/multiple of ordinary velocity).
 - **Sample assignment per role** — choose the samples for the fixed roles: measure-start sample, ordinary beat sample, and subdivision sample (the subdivision sample is a feature; today only the first two exist).
 
-Metro therefore still sounds one fixed voice; the grid edits _which_ beats are accented or muted and _how much_ accents stand out.
+Metro therefore still sounds one fixed voice; when delivered, the grid editor will edit _which_ beats are accented or muted and _how much_ accents stand out.
 
 ### Pattern Grid Editor
 
