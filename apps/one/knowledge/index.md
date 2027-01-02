@@ -17,6 +17,9 @@
 | [design/musical-service-layer.md](design/musical-service-layer.md)                   | Ported timeline/scheduler service layer, boundaries, and consumers                                |
 | [design/workarounds-and-technical-debt.md](design/workarounds-and-technical-debt.md) | Tone/Solid workarounds and accepted technical debt                                                |
 | [design/testing-and-mocking.md](design/testing-and-mocking.md)                       | Service-layer testing strategy, doubles, and fidelity limits                                      |
+| [design/ui-shell-and-options.md](design/ui-shell-and-options.md)                     | Post-MVP shell: Metro/Pattern modes, options bar, overlays, app settings, save/load               |
+| [design/ui-edit-ui.md](design/ui-edit-ui.md)                                         | Shared Metro/Pattern edit UI groups and grid editors                                              |
+| [design/ui-visualisation-modes.md](design/ui-visualisation-modes.md)                 | Flash / LEDs / Classic visualisation contract and per-viz options                                 |
 
 ## Decision Records
 

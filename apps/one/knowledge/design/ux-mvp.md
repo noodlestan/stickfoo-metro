@@ -1,4 +1,4 @@
-# Design: UX MVP
+> ⚠️ **MVP UI NOTES — SUPERSEDED AS THE TARGET UX.** This document describes the delivered MVP only. The target interface is defined by [Metro/Pattern shell and options](ui-shell-and-options.md), [Metro/Pattern edit UI](ui-edit-ui.md), and [visualisations](ui-visualisation-modes.md). Retire or replace MVP-specific notes here as those documents are implemented.
 
 **Purpose:** Define the minimum user experience for the Metro One MVP, as implemented.
 
