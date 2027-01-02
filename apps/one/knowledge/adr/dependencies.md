@@ -44,8 +44,8 @@
 
 **Decision:** `@noodlestan/tsconfig` and `@noodlestan/conventions-unit-tests` stay in the root manifest as peer-mandated `Root TS` dependencies despite having no in-repo references (see D6 in [workarounds and technical debt](../design/workarounds-and-technical-debt.md)).
 
-## Decision: No Library Extractions Until MVP
+## Decision: No Library Extractions
 
 **Status:** Adopted
 
-**Decision:** Keep the implementation self-contained and defer library extraction until the D1 seams are done (explicit entry-point graph construction and Tone transport injection into `createTransportService`). The MVP is complete; completion alone does not trigger extraction.
+**Decision:** Keep the implementation self-contained: explicit entry-point graph construction is delivered by `AudioServicesProvider`/`createAudioServices` (Phase #1, see D1 in [workarounds and technical debt](../design/workarounds-and-technical-debt.md)), while Tone transport injection into `createTransportService` remains deferred; completion of the shell does not trigger extraction.

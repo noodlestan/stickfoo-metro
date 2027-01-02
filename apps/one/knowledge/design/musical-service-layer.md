@@ -41,19 +41,19 @@ Pure time math lives in `$APP/src/app/audio/time/` (`constants.ts`, `utils.ts`):
 
 There are two signature states by design:
 
-- **Configured signature** — the `SongPart.signature` edited in Settings (`songService.updatePartSignature`). Changing it rebuilds the arrangement/signature tracks and the Timeline memo immediately.
-- **Sounding signature** — the `Signature` store plus Transport's private `soundingTimeline` snapshot. Audio and display read this. It syncs from the configured timeline only at boundaries: `start()` from stopped, `jumpToTime`, measure entry during playback, and `loopStart`. While playing, an edit therefore applies at the next loop wrap, never mid-measure. Transport emits the sounding signature from those boundaries through `onSoundingSignature`, and the provider composition (`$APP/src/providers/AudioServices/private/createAudioServices.ts`) subscribes and writes the `Signature` store. While stopped, Settings calls `Transport.syncSoundingSignature()` (guarded, a no-op while playing), which refreshes the sounding snapshot and emits the current measure's signature, so the stopped display updates at once and `Start` never flashes back to a previous value; while playing the edit still applies at the next loop wrap, never mid-measure.
+- **Configured signature** — the `SongPart.signature` edited in the Edit UI (`MeasureGroup`, `songService.updatePartSignature`). Changing it rebuilds the arrangement/signature tracks and the Timeline memo immediately.
+- **Sounding signature** — the `Signature` store plus Transport's private `soundingTimeline` snapshot. Audio and display read this. It syncs from the configured timeline only at boundaries: `start()` from stopped, `jumpToTime`, measure entry during playback, and `loopStart`. While playing, an edit therefore applies at the next loop wrap, never mid-measure. Transport emits the sounding signature from those boundaries through `onSoundingSignature`, and the provider composition (`$APP/src/providers/AudioServices/private/createAudioServices.ts`) subscribes and writes the `Signature` store. While stopped, `MeasureGroup` calls `Transport.syncSoundingSignature()` (guarded, a no-op while playing), which refreshes the sounding snapshot and emits the current measure's signature, so the stopped display updates at once and `Play` never flashes back to a previous value; while playing the edit still applies at the next loop wrap, never mid-measure.
 
 Tempo is live: the Tempo store signal is synced to `transport.bpm.value` by a Transport effect, so BPM changes apply from the next beats without restart.
 
-`VisualizationScreen` derives its beat count solely from the sounding store (`signatureService.num()`) and its current beat from `metronomeService.currentBeat()`. `BeatSpaces` is a props-only component and was unchanged by the port.
+`VisualizationScreen` derives its beat count solely from the sounding store (`signatureService.num()`) and its current beat from `metronomeService.currentBeat()`. `BeatSpaces` and `LedSpaces` are props-only visualisations sharing `getBeatState`; their option defaults and drawer controls are owned by [visualisation modes](ui-visualisation-modes.md).
 
 ## Scheduler Model
 
 Transport keeps a registry of schedules `{ id, fn, interval, next }` where `next` is a `FooTime`. Two Tone repeats drive it:
 
 - A `4n` **event tick**. On each tick it derives the musical time from the callback's scheduled seconds (`getTicksAtTime`), then fires every step whose time lies in the upcoming window `[tickTime, tickTime + 1 quarter)`, in order, passing each step its exact future audio time. Lag catch-up fires accumulated missed steps with their calculated times. A safety cap (`TRANSPORT_MAX_FIRES_PER_TICK`) bounds the loop.
-- A `32n` **UI tick** that refreshes transport `time` for display. UI updates are deferred through Tone `Draw` to their audio time so the Flash visualisation does not anticipate clicks by Tone's lookahead.
+- A `32n` **UI tick** that refreshes transport `time` for display. UI updates are deferred through Tone `Draw` to their audio time so visualisations do not anticipate clicks by Tone's lookahead.
 
 Consumers subscribe declaratively with `createTransportSchedule(transportService, fn, interval, shouldSchedule?)`, a Solid effect that schedules while playing and unschedules on cleanup. The Metronome subscribes at `beat` intervals; future Pattern Mode steps would subscribe at `sixteenth`/`frame` intervals.
 

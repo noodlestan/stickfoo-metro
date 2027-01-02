@@ -1,6 +1,6 @@
 # Design: Metro One Components
 
-**Purpose:** Identify ownership and boundaries of the completed MVP application components and playback services.
+**Purpose:** Identify ownership and boundaries of the application components and playback services.
 
 Unprefixed Metro source locations are relative to `$METRO`; playback service
 locations prefixed with `$APP` are relative to the package root. Both roots are
@@ -24,11 +24,59 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 ## VisualizationScreen
 
-**Responsibility:** Render the default `/` screen as the 100% shell stage around the `Flash` visualisation, derive the displayed beat count and current beat, own shell bar and stage (visualisation/edit) state, and navigate to About.
+**Responsibility:** Render the default `/` screen as the 100% shell stage around the active visualisation (`Flash` or `LEDs`), derive the displayed beat count and current beat, own the shell bar, the stage (visualisation/edit/App Settings), the drawer, and the option state, and navigate to About.
 
 **Location:** `apps/one/src/app/screens/VisualizationScreen.tsx`
 
-**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot of `Flash` inside the shell stage. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen). It renders `OptionsBar` (tempo slider/steppers, visualisation selector, Edit toggle, About, Pin) and `PlayPauseOverlay` (Play/Pause toggle reusing the metronome start/stop handlers, the polite `Playing`/`Stopped` live region, `Beat X of Y`, and the `Failed to start metronome.` alert when `metronomeService.start()` rejects), and navigates to `/about`. The stage swaps between the visualisation and `EditUI` while both overlays persist.
+**Relationships:** The fixed full-viewport stage carries `data-shell-stage`, with `data-drawer-open`, `data-edit-stage`, and `data-app-settings` state markers. It passes `BeatSpaces` or `LedSpaces` as the `beatSpaces` slot of `Flash`, selected by `data-visualisation-mode`. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen). It renders `OptionsBar` (`−`/`+` tempo steppers, `Tempo (BPM)` `RangeInput`, `{bpm} BPM` readout, `Visualisation` select (`Flash`/`LEDs`), `Edit`/`Visualisation` toggle, `Visualisation options` toggle, `Settings`, `About`, `Pin`/`Unpin`), `PlayPauseOverlay`, `VisualisationOptionsDrawer` (hosting `FlashOptions`/`LedOptionsView`), `EditUI`, and `AppSettings`, and navigates to `/about`. `OptionsBar` and `PlayPauseOverlay` persist in the visualisation and edit stages; `AppSettings` takes stage precedence over both; the drawer renders only in the visualisation stage. The `appSettings.ts` preference (`metro-one:app-settings:v1`) is owned by [shell and options](ui-shell-and-options.md). See [shell and options](ui-shell-and-options.md) for hide/focus/pin/drawer behaviour and [visualisation modes](ui-visualisation-modes.md) for option defaults.
+
+## OptionsBar
+
+**Responsibility:** Render the shell options toggle and bar contents for tempo, visualisation selection, and stage toggles.
+
+**Location:** `$APP/src/app/shell/OptionsBar.tsx` (styles in `$APP/src/app/shell/OptionsBar.module.scss`)
+
+**Relationships:** Composed by `VisualizationScreen` inside the `data-shell-stage` stage, where it persists in the visualisation and edit stages. It reads tempo through `useAudioServices()` and reports visualisation, edit, drawer, App Settings, About, and pin changes through callbacks to the screen. Hide/focus/pin behaviour is owned by [shell and options](ui-shell-and-options.md).
+
+## PlayPauseOverlay
+
+**Responsibility:** Render the persistent Play/Pause toggle, the polite `Playing`/`Stopped` live region, the `Beat X of Y` readout, and the start-failure alert.
+
+**Location:** `$APP/src/app/shell/PlayPauseOverlay.tsx` (styles in `$APP/src/app/shell/PlayPauseOverlay.module.scss`)
+
+**Relationships:** Composed by `VisualizationScreen`, where it persists in the visualisation and edit stages alongside `OptionsBar`; the screen passes `currentBeat` as a prop. It consumes `metronomeService` via `useAudioServices()` for `isPlaying` and the start/stop handlers. Behaviour is owned by [shell and options](ui-shell-and-options.md).
+
+## VisualisationOptionsDrawer
+
+**Responsibility:** Render the bottom options drawer container when open.
+
+**Location:** `$APP/src/app/shell/VisualisationOptionsDrawer.tsx` (styles in `$APP/src/app/shell/VisualisationOptionsDrawer.module.scss`)
+
+**Relationships:** Composed by `VisualizationScreen` only in the visualisation stage; its children are `FlashOptions` or `LedOptionsView`, selected by the active visualisation. Drawer squeeze, focus, and dismissal behaviour is owned by [shell and options](ui-shell-and-options.md).
+
+## FlashOptions
+
+**Responsibility:** Edit the Flash visualisation options presented in the drawer.
+
+**Location:** `$APP/src/app/shell/FlashOptions.tsx`
+
+**Relationships:** Rendered by `VisualizationScreen` inside `VisualisationOptionsDrawer` when `Flash` is active; it writes options through `onChange` to the screen state passed to `BeatSpaces`. Option values and defaults are owned by [visualisation modes](ui-visualisation-modes.md).
+
+## LedOptionsView
+
+**Responsibility:** Edit the LEDs visualisation options presented in the drawer.
+
+**Location:** `$APP/src/app/shell/LedOptions.tsx`
+
+**Relationships:** Rendered by `VisualizationScreen` inside `VisualisationOptionsDrawer` when `LEDs` is active; it writes options through `onChange` to the screen state passed to `LedSpaces`. Option values and defaults are owned by [visualisation modes](ui-visualisation-modes.md).
+
+## AppSettings
+
+**Responsibility:** Render the full-stage App Settings surface for the global default visualisation preference.
+
+**Location:** `$APP/src/app/shell/AppSettings.tsx` (styles in `$APP/src/app/shell/AppSettings.module.scss`)
+
+**Relationships:** Composed by `VisualizationScreen` with `data-app-settings`, taking stage precedence over the visualisation and edit stages. The `appSettings.ts` persistence contract (`metro-one:app-settings:v1`, `$APP/src/app/shell/appSettings.ts`) is owned by [shell and options](ui-shell-and-options.md).
 
 ## Flash
 
@@ -44,7 +92,31 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `apps/one/src/app/flash/BeatSpaces.tsx` (styles in `apps/one/src/app/flash/BeatSpaces.module.scss`)
 
-**Relationships:** A props-only component taking `beatsPerMeasure` and an optional `currentBeat` (defaulting to 1). It renders an ordered list (`aria-label="Beats"`) whose items carry `data-state` (`is-current`, `is-previous`, or `is-upcoming`, from `getBeatState`) and the `--__beats` custom property used to size the numbers. In the styles, the current space is white, previous beats are gray, upcoming beats are black, and every number is centred in red bold type.
+**Relationships:** A props-only component taking `beatsPerMeasure`, an optional `currentBeat` (defaulting to 1), and an optional `options?: FlashBeatOptions`. It renders an ordered list (`aria-label="Beats"`) whose items carry `data-state` (`is-current`, `is-previous`, or `is-upcoming`, from `getBeatState`). The options supply the `--__beat-current`, `--__beat-previous`, `--__beat-upcoming`, `--__beat-number-colour`, `--__beat-number-weight`, and `--__beat-number-vmin` custom properties (`--__beats` sizes the numbers); defaults are canonically listed in [visualisation modes](ui-visualisation-modes.md).
+
+## LedSpaces
+
+**Responsibility:** Render one LED indicator per beat, showing its current, previous, or upcoming state.
+
+**Location:** `$APP/src/app/visualisations/leds/LedSpaces.tsx` (styles in `$APP/src/app/visualisations/leds/LedSpaces.module.scss`)
+
+**Relationships:** A props-only visualisation supplied by `VisualizationScreen` as the `beatSpaces` slot of `Flash` when `data-visualisation-mode` selects `LEDs`; it takes `beatsPerMeasure`, an optional `currentBeat`, optional `options`, and an optional `loopCount`. It shares `getBeatState` with `BeatSpaces`. Option values and defaults are owned by [visualisation modes](ui-visualisation-modes.md).
+
+## EditUI
+
+**Responsibility:** Compose the delivered edit stage contents.
+
+**Location:** `$APP/src/app/edit-ui/EditUI.tsx` (styles in `$APP/src/app/edit-ui/EditUI.module.scss`)
+
+**Relationships:** Rendered by `VisualizationScreen` in the `data-edit-stage` section. It hosts `MeasureGroup` inside an `OptionGroup` and `MetroGridEditorSlot`, which renders `null`. Edit groups are owned by [edit UI](ui-edit-ui.md).
+
+## OptionGroup
+
+**Responsibility:** Render a collapsible titled group wrapper for edit controls.
+
+**Location:** `$APP/src/app/edit-ui/OptionGroup.tsx` (styles in `$APP/src/app/edit-ui/OptionGroup.module.scss`)
+
+**Relationships:** Used by `EditUI` for the `Measure` group. Group behaviour is owned by [edit UI](ui-edit-ui.md).
 
 ## MeasureGroup
 
@@ -68,7 +140,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/test/helpers/`
 
-**Ownership:** Under `browser/`, `installDialogMethodsStub.ts` supplies and restores the dialog method doubles used by browser-render tests in jsdom, and `installMatchMediaStub.ts` supplies and restores the `matchMedia` double. Under `tone/`, `contextMock.ts` and `contextResumeMock.ts` double the Tone context and its resume. Under `sampler/`, `ToneSamplerDouble.ts` records sample maps, options, `triggerAttackRelease` calls, and disposal. Under `transport/`, `transportMock.ts` doubles the Tone Transport (including `transportHandlers` handler capture for `on`/`off`, `transportTicksMock`, and the immediate-executing Draw double `drawMock`), `scheduledRepeats.ts` collects the `{ callback, interval }` repeats scheduled through the transport double, and `transportBpmMock.ts` doubles the transport BPM value. Coverage excludes the helper directory.
+**Ownership:** Under `browser/`, `installDialogMethodsStub.ts` is a jsdom-only `HTMLDialogElement.showModal`/`close` test double invoked by `renderApplication.tsx` (no production dialog workaround remains), and `installMatchMediaStub.ts` supplies and restores the `matchMedia` double. Under `tone/`, `contextMock.ts` and `contextResumeMock.ts` double the Tone context and its resume. Under `sampler/`, `ToneSamplerDouble.ts` records sample maps, options, `triggerAttackRelease` calls, and disposal. Under `transport/`, `transportMock.ts` doubles the Tone Transport (including `transportHandlers` handler capture for `on`/`off`, `transportTicksMock`, and the immediate-executing Draw double `drawMock`), `scheduledRepeats.ts` collects the `{ callback, interval }` repeats scheduled through the transport double, and `transportBpmMock.ts` doubles the transport BPM value. Under `timeline/`, `makeTimelineFixture.ts` supplies `makeMeasureFixture`, `makeTimelineFixture`, and `makeDefaultTimelineFixture`. Coverage excludes the helper directory.
 
 ## ToneService
 
@@ -148,6 +220,6 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Metronome/`
 
-**Relationships:** It is composed by `createAudioServices` (`$APP/src/providers/AudioServices/private/`) from the Tone, Signature, Sampler, and Transport services and consumed via `useAudioServices()`. It subscribes to the transport schedule at `beat` intervals while on, reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` uses the capped derivation (`Math.min(beat + 1, signatureService.num())` outside pre-roll, beat 1 in pre-roll) consumed by `VisualizationScreen`. There is no `tempoService` dependency (`Transport` remains the sole tempo-to-Tone sync owner). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one).
+**Relationships:** It is composed by `createAudioServices` (`$APP/src/providers/AudioServices/private/`) from the Tone, Signature, Sampler, and Transport services and consumed via `useAudioServices()`. It subscribes to the transport schedule at `beat` intervals while on, reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` uses the capped derivation (`Math.min(beat + 1, signatureService.num())` outside pre-roll, beat 1 in pre-roll), consumed via `useAudioServices()` by `VisualizationScreen` and `PlayPauseOverlay` for `currentBeat`/`isPlaying`. There is no `tempoService` dependency (`Transport` remains the sole tempo-to-Tone sync owner). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one).
 
 The [musical service layer ADR](../adr/musical-service-layer.md) records the service decision and test evidence. The [application and playback overview](overview.md) describes the lifecycle in context.

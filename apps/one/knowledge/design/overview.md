@@ -1,6 +1,6 @@
 # Design: Metro One Application Structure
 
-**Purpose:** Describe the completed MVP application structure and the playback service scheduling lifecycle.
+**Purpose:** Describe the delivered application structure and the playback service scheduling lifecycle.
 
 Metro source paths without a variable prefix are relative to `$METRO`; playback service paths prefixed with `$APP` are relative to the package root. Both roots are defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
@@ -19,15 +19,15 @@ The application composition is owned by `apps/one/src/app.tsx`. It places `Syste
 5. `UIRootProvider`
 6. The active route screen
 
-The router must remain outside `AppServicesProvider`: the service provider reads router location state. The UI root consumes system and settings contexts provided by the surrounding application boundary. `UIRootProvider` renders `ThemeStandard` and the system/settings contexts only — no `@no-comply/solid-dev-tools` `DebugStyles` ships in the UI root.
+The router must remain outside `AppServicesProvider`: the service provider reads router location state. `UIRootProvider` consumes `useSystemContext()`, registers `STANDARD_UI_SETTINGS`/`STANDARD_UI_SETTINGS_GROUPS`, provides the mode/theme/surface/context-root contexts, and renders `ThemeStandard` — no `DebugStyles` ships in the UI root.
 
 ## Routes and Screens
 
 `apps/one/src/app/navigation/Routes.tsx` declares `/` as the default `VisualizationScreen` route and `/about` as the `AboutScreen` route. The About screen returns to `/`, which renders Visualization.
 
-`VisualizationScreen` (`apps/one/src/app/screens/VisualizationScreen.tsx`) renders the `Flash` stage as the default screen: `BeatSpaces` in the beat-spaces section and the controls in the controls section. The controls show the `Beat X of Y` text, a polite live region announcing `Playing` or `Stopped`, Start and Stop buttons (Start is disabled while playing; Stop is disabled while stopped), an About button, and the Settings trigger and dialog. Visualization also renders the `Display` `Metro One` heading and shows a `Failed to start metronome.` alert when `metronomeService.start()` rejects. The beat count comes from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()`.
+`VisualizationScreen` (`apps/one/src/app/screens/VisualizationScreen.tsx`) renders a fixed full-viewport stage (`data-shell-stage`) with a visually-hidden `Metro One` `h1`. `Flash` (`aria-label="Visualization"`) hosts only the `beatSpaces` slot (`BeatSpaces` or `LedSpaces` selected by `data-visualisation-mode`). `OptionsBar`, `PlayPauseOverlay`, `VisualisationOptionsDrawer`, `EditUI`, and `AppSettings` are composed by the screen with `data-drawer-open`, `data-edit-stage`, and `data-app-settings` state markers. The beat count comes from `signatureService.num()` and the current beat from `metronomeService.currentBeat()`. See [shell and options](ui-shell-and-options.md) for the delivered controls and behaviour and [components](components.md) for component ownership.
 
-The Settings overlay is opened from Visualization and starts closed. `VisualizationScreen` owns its visibility with local SolidJS signal state; `SettingsTrigger` exposes the trigger (`aria-haspopup="dialog"`) and expanded state, while `SettingsDialog` hosts the live `MeasureGroup` and the Close action. Its `onClose` syncs the parent visibility state for ESC and backdrop dismissals. Opening and closing the overlay leaves the Visualization route in place.
+Shell stage state (`isEditing`, `isAppSettingsOpen`, `isOptionsOpen`, `isOptionsPinned`, `isDrawerOpen`, `visualisation`, `defaultVisualisation`, `flashOptions`, `ledOptions`) and the `appSettings.ts` preference live in `VisualizationScreen`. App Settings is global-defaults-only and the edit UI is where tempo and signature are edited. See [shell and options](ui-shell-and-options.md) and [edit UI](ui-edit-ui.md).
 
 The route and provider structure is separate from the playback service layer. See the [musical service layer design](musical-service-layer.md), the [musical service layer ADR](../adr/musical-service-layer.md), and the [playback service inventory](components.md) for the implemented service boundaries; the [Tone.js playback architecture ADR](../adr/tonejs.md) scheduling paragraphs are superseded by them.
 
@@ -59,6 +59,6 @@ npm run ci
 
 The `start` script composes `build` then `preview` (`$APP/package.json`), and the `$METRO` lefthook pre-commit sequence is `clean` → `peer:check` → `ci` (`$METRO/lefthook.yml`).
 
-The package's Vitest configuration is in `apps/one/vite.config.ts`. Coverage includes `src/**/*.ts` and `src/**/*.tsx`; it excludes test files, `src/test/**`, `src/**/types.ts`, and `src/index.ts`, with numeric thresholds (lines/functions/statements ≥ 90, branches ≥ 70).
+The package's Vitest configuration is in `apps/one/vite.config.ts`. Test counts and coverage figures are canonically described in [testing and mocking](testing-and-mocking.md).
 
 Verification is `npm run ci` in `apps/one` and at the repository root.
