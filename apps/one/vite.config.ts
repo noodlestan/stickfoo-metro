@@ -22,14 +22,22 @@ export default defineConfig({
 	test: {
 		environment: 'node',
 		coverage: {
-			include: [
-				'src/app.tsx',
-				'src/app/**/*.ts',
-				'src/app/**/*.tsx',
-				'src/providers/**/*.ts',
-				'src/providers/**/*.tsx',
+			provider: 'v8',
+			reporter: ['text', 'text-summary'],
+			include: ['src/**/*.ts', 'src/**/*.tsx'],
+			exclude: [
+				'src/**/*.test.ts',
+				'src/**/*.test.tsx',
+				'src/test/**',
+				'src/**/types.ts',
+				'src/index.ts',
 			],
-			exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/test/**', 'src/**/types.ts'],
+			thresholds: {
+				lines: 90,
+				functions: 90,
+				branches: 70,
+				statements: 90,
+			},
 		},
 	},
 });

@@ -1,0 +1,8 @@
+{
+	"eslint.codeActionsOnSave.mode": "all",
+	"editor.formatOnSave": true,
+	"editor.codeActionsOnSave": {
+		"source.fixAll": "always",
+		"source.fixAll.eslint": "never"
+	}
+}
