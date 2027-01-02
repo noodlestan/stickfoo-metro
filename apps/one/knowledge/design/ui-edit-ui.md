@@ -1,12 +1,12 @@
 # Design: Metro/Pattern Edit UI
 
-**Purpose:** Define the delivered Metro edit UI groups and empty grid-editor slot; deferred groups and editors are future.
+**Purpose:** Define the delivered Metro/Pattern edit UI groups, mode-specific grid-editor slot, and Pattern v1 editor; deferred groups and editors are future.
 
 > This is the **edit UI**, not an "edit mode": it occupies 100% of the stage on demand (see [Metro/Pattern shell and options](ui-shell-and-options.md)) while playback controls stay one tap away. The word "settings" survives only as `App Settings` for global defaults (see [Metro/Pattern shell and options](ui-shell-and-options.md)); otherwise these controls are **options**.
 
 ## Principles
 
-`$APP/src/app/edit-ui/EditUI.tsx` (`data-edit-ui`, vertically scrollable) and `OptionGroup.tsx` (`aria-expanded` header button, `data-option-group-content`): Measure expanded by default. `MetroGridEditorSlot` renders `null`. Opening Edit dismisses the options bar and focuses `[data-edit-stage]`; `OptionsBar`/`PlayPauseOverlay` persist (see [Metro/Pattern shell and options](ui-shell-and-options.md) for hide/focus detail). The edit UI fills the stage instead of showing an overlay over a hidden stage.
+`$APP/src/app/edit-ui/EditUI.tsx` (`data-edit-ui`, vertically scrollable) and `OptionGroup.tsx` (`aria-expanded` header button, `data-option-group-content`): Measure expanded by default. In Metro mode the mode-specific editor slot renders `MetroGridEditorSlot` (`null`); in Pattern mode it renders `PatternGridEditor`. Opening Edit dismisses the options bar and focuses `[data-edit-stage]`; `OptionsBar`/`PlayPauseOverlay` persist (see [Metro/Pattern shell and options](ui-shell-and-options.md) for hide/focus detail). The edit UI fills the stage instead of showing an overlay over a hidden stage.
 
 ## Common Groups (both modes)
 
@@ -56,7 +56,7 @@ Mute applies to playback in whichever mode is active; it is one shared group, no
 
 ## Mode-Specific Grid Editors
 
-`MetroGridEditorSlot` currently renders `null` (Metro grid editor arrives with Milestone: Metro Accents Editor); the Pattern grid editor is absent with Pattern mode (Milestone: Metro Pattern). Retained bullet descriptions are future framing only.
+`EditUI` renders exactly one mode-specific editor after the common groups: in Metro mode `MetroGridEditorSlot` renders `null` (the Metro grid editor arrives with Milestone: Metro Accents Editor); in Pattern mode the slot renders `PatternGridEditor` (`$APP/src/app/edit-ui/PatternGridEditor.tsx`, `data-pattern-grid-editor`).
 
 ### Metro Grid Editor
 
@@ -70,9 +70,11 @@ Metro therefore still sounds one fixed voice; when delivered, the grid editor wi
 
 ### Pattern Grid Editor
 
-- **Lanes** — add/remove lanes.
-- **Sample per lane** — assign a sample to each lane.
-- **Cells** — on/off per lane × step cell.
-- **Volume per lane** — editable lane volume.
+- **Lanes** — two fixed lanes: `Click` (`C1`, `/audio/metronome/click.wav`) and `Wood` (`C2`, `/audio/metronome/wood.mp3`). Adding/removing lanes is future.
+- **Sample per lane** — fixed to each lane's sample; assigning samples per lane is future.
+- **Cells** — on/off per lane × step cell, all off by default. The grid shows `signatureService.num() × 4` steps (4 per signature beat, max 48) from the sounding signature; cells outside the current range are retained but hidden and silent.
+- **Volume per lane** — not delivered; future.
 
-Pattern playback is the lanes sounding together on the shared measure grid; there are no per-beat accents in Pattern mode (lane volumes and cell on/off are its dynamics).
+At narrow widths the grid scrolls horizontally inside its own section (`PatternGridEditor.module.scss` `overflow-x: auto`), enabled by `.EditStage { min-inline-size: 0 }` in `$APP/src/app/screens/VisualizationScreen.module.scss` so all steps stay reachable.
+
+Pattern playback is the lanes sounding together on the shared measure grid; there are no per-beat accents in Pattern mode (cell on/off is its dynamics in v1; lane volumes are future).

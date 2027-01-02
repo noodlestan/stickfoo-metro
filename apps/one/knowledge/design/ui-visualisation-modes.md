@@ -9,7 +9,7 @@
 - Every visualisation renders the current playback position (beat/step within the measure) in sync with audio (Draw-synced to audio time; never anticipating clicks).
 - No tempo, measure/pattern-length, or elapsed-time readouts are delivered; the only delivered readout is LEDs' optional `Loops: N` (`showLoopCount`, default off, `transportService.loopCount()`).
 - Switching visualisation never interrupts playback or changes configuration; it only changes rendering.
-- Each visualisation owns its options (colours, sizes, show/hide readouts, etc.), presented in the non-modal bottom drawer. Accent/muted styling and per-step Pattern granularity are absent/future.
+- Each visualisation owns its options (colours, sizes, show/hide readouts, etc.), presented in the non-modal bottom drawer. Accent/muted styling and per-step visualisation granularity remain absent/future; delivered Pattern mode uses the same beat-granular visualisation contract and its grid editor is documented in [edit UI](ui-edit-ui.md).
 
 ## Flash (delivered)
 
@@ -34,7 +34,7 @@ A row/set of LED-like beat indicators: lit/unlit per beat. `$APP/src/app/visuali
 - unlit `#3a3a3a`
 - show loop count off
 
-Accent/muted styling and per-step/Pattern granularity are absent/future.
+Accent/muted styling and per-step/Pattern granularity remain absent/future.
 
 ## Classic (absent)
 

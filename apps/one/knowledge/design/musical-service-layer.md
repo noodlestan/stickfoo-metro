@@ -34,6 +34,8 @@ Playback services live under `$APP/src/app/audio/services/`. Factories take expl
 | `Sampler`        | The `createSampler({ map })` factory returning per-consumer `{ isReady, sampler }` instances.                                                                                                                                                                                                                                      |
 | `Tone`           | Context resume lifecycle.                                                                                                                                                                                                                                                                                                          |
 | `CurrentMeasure` | Selector over transport time and `Transport`'s sounding snapshot. Currently has no production consumer by design.                                                                                                                                                                                                                  |
+| `Mode`           | The active playback mode store: `metro` (default) or `pattern`, validated against `SUPPORTED_MODES`.                                                                                                                                                                                                                               |
+| `Pattern`        | A transport-schedule consumer in Pattern mode: owns the fixed two-lane on/off cell state, derives steps per measure from the sounding signature, and plays on-cells from its own C1/C2 sampler instance.                                                                                                                           |
 
 Pure time math lives in `$APP/src/app/audio/time/` (`constants.ts`, `utils.ts`): frame sizes, `nextMeasure`/`nextBeat`/`nextFrame`, `addBeats`/`addInterval`/`nextDivision`, and the Tone conversions `toToneTime`, `fromToneTime`, `fooTimeFromQuarters`, `fooTimeFromTicks`. The moved helpers `findMeasure`, `findFirstMeasure`, `findMeasureByToneBeat`, `TimelineError`, `getLoopWindow` (with `LoopWindow`), and `getBeatsFromSignature` now live in `$APP/src/app/audio/time/` alongside `constants.ts`/`utils.ts` and the Tone conversions; `services/Timeline/` is the memo service only.
 
@@ -46,7 +48,7 @@ There are two signature states by design:
 
 Tempo is live: the Tempo store signal is synced to `transport.bpm.value` by a Transport effect, so BPM changes apply from the next beats without restart.
 
-`VisualizationScreen` derives its beat count solely from the sounding store (`signatureService.num()`) and its current beat from `metronomeService.currentBeat()`. `BeatSpaces` and `LedSpaces` are props-only visualisations sharing `getBeatState`; their option defaults and drawer controls are owned by [visualisation modes](ui-visualisation-modes.md).
+`VisualizationScreen` derives its beat count solely from the sounding store (`signatureService.num()`) and its current beat from `metronomeService.currentBeat()`. `PatternService.stepsPerMeasure()` reads the same sounding `signatureService.num()`, so the Pattern grid and playback follow the same signature boundary as the visualisations. `BeatSpaces` and `LedSpaces` are props-only visualisations sharing `getBeatState`; their option defaults and drawer controls are owned by [visualisation modes](ui-visualisation-modes.md).
 
 ## Scheduler Model
 
@@ -55,10 +57,12 @@ Transport keeps a registry of schedules `{ id, fn, interval, next }` where `next
 - A `4n` **event tick**. On each tick it derives the musical time from the callback's scheduled seconds (`getTicksAtTime`), then fires every step whose time lies in the upcoming window `[tickTime, tickTime + 1 quarter)`, in order, passing each step its exact future audio time. Lag catch-up fires accumulated missed steps with their calculated times. A safety cap (`TRANSPORT_MAX_FIRES_PER_TICK`) bounds the loop.
 - A `32n` **UI tick** that refreshes transport `time` for display. UI updates are deferred through Tone `Draw` to their audio time so visualisations do not anticipate clicks by Tone's lookahead.
 
-Consumers subscribe declaratively with `createTransportSchedule(transportService, fn, interval, shouldSchedule?)`, a Solid effect that schedules while playing and unschedules on cleanup. The Metronome subscribes at `beat` intervals; future Pattern Mode steps would subscribe at `sixteenth`/`frame` intervals.
+Consumers subscribe declaratively with `createTransportSchedule(transportService, fn, interval, shouldSchedule?)`, a Solid effect that schedules while playing and unschedules on cleanup. The Metronome subscribes at `beat` intervals while `modeService.mode()` is `metro`; the Pattern service subscribes at `beat` intervals while it is `pattern` and schedules four sub-steps per beat (one quarter of a signature beat each). Pattern uses the beat interval because `nextFrame` advances strictly past the current frame: a `sixteenth` schedule registered or loop-reset at beat frame 0 would start at frame 0.25 and skip step 0. Each sub-step's audio time is `currentTime + beatStep * 60 / (bpm * div)`.
 
 ## Loop Model
 
 The finite Timeline describes **one loop cycle**. `getLoopWindow` computes Tone-quarter loop points from the measures (first arrangement measure to the end of the last, pre-roll and post-roll excluded). Tone's tick-accurate loop jump emits `loopStart` before invoking events at the wrapped ticks; the handler refreshes the sounding snapshot, resets every schedule's `next` to the loop-start time, emits the first measure's signature, increments `loopCount` (which reapplies the window). `stop()` pauses and rewinds to the loop start; Tone `stop()` is never used because it would reset ticks to zero, invalid at the 100-quarter offset.
+
+Because the Pattern service reads the sounding signature and is reset at `loopStart`, signature edits queued while playing change its step count and step duration at the loop wrap, never mid-measure.
 
 See also [workarounds and technical debt](workarounds-and-technical-debt.md) and [testing and mocking](testing-and-mocking.md).

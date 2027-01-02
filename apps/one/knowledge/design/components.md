@@ -36,7 +36,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/shell/OptionsBar.tsx` (styles in `$APP/src/app/shell/OptionsBar.module.scss`)
 
-**Relationships:** Composed by `VisualizationScreen` inside the `data-shell-stage` stage, where it persists in the visualisation and edit stages. It reads tempo through `useAudioServices()` and reports visualisation, edit, drawer, App Settings, About, and pin changes through callbacks to the screen. Hide/focus/pin behaviour is owned by [shell and options](ui-shell-and-options.md).
+**Relationships:** Composed by `VisualizationScreen` inside the `data-shell-stage` stage, where it persists in the visualisation and edit stages. It reads tempo and the active mode through `useAudioServices()` (`tempoService`, `modeService`) and reports visualisation, edit, drawer, App Settings, About, and pin changes through callbacks to the screen. The bar renders the `Mode` select (`Metro`/`Pattern`) writing `modeService.setMode`. Hide/focus/pin behaviour is owned by [shell and options](ui-shell-and-options.md).
 
 ## PlayPauseOverlay
 
@@ -108,7 +108,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/edit-ui/EditUI.tsx` (styles in `$APP/src/app/edit-ui/EditUI.module.scss`)
 
-**Relationships:** Rendered by `VisualizationScreen` in the `data-edit-stage` section. It hosts `MeasureGroup` inside an `OptionGroup` and `MetroGridEditorSlot`, which renders `null`. Edit groups are owned by [edit UI](ui-edit-ui.md).
+**Relationships:** Rendered by `VisualizationScreen` in the `data-edit-stage` section. It hosts `MeasureGroup` inside an `OptionGroup` and exactly one mode-specific editor: `MetroGridEditorSlot` (renders `null`) in Metro mode or `PatternGridEditor` in Pattern mode (selected by `modeService.mode()`). Edit groups are owned by [edit UI](ui-edit-ui.md).
 
 ## OptionGroup
 
@@ -125,6 +125,14 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 **Location:** `apps/one/src/app/edit-ui/MeasureGroup.tsx`
 
 **Relationships:** Tempo is bound to `tempoService.bpm()` (30–260 BPM) and writes through `tempoService.setBpm`. Numerator (1–12) and beat-unit (2, 4, 8, 16) edits read the configured signature via `Song` `getPartSignature` and write it via `songService.updatePartSignature` for the default song part, then call `Transport.syncSoundingSignature()`; stopped sounding sync happens through that operation, so there is no direct sounding-store write and no `SongParts` read in the form. While playing, the sounding signature syncs at the next loop. See the [musical service layer design](musical-service-layer.md) for the configured-versus-sounding boundary.
+
+## PatternGridEditor
+
+**Responsibility:** Render the Pattern v1 grid: two fixed lane rows (`Click`, `Wood`) with one on/off toggle cell per step of the current sounding signature.
+
+**Location:** `$APP/src/app/edit-ui/PatternGridEditor.tsx` (styles in `$APP/src/app/edit-ui/PatternGridEditor.module.scss`)
+
+**Relationships:** Rendered by `EditUI` in Pattern mode inside the mode-specific slot. It reads `patternService.stepsPerMeasure()`, `patternService.isCellOn()`, and `patternService.toggleCell()` via `useAudioServices()`. Each cell is a standard-ui `Button` with `aria-label="{Lane} step {n}"`, `aria-pressed`, and `data-pattern-cell`/`data-lane`/`data-step`. It renders no lane add/remove, sample assignment, or lane volume controls.
 
 ## AboutScreen
 
@@ -212,7 +220,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Sampler/`
 
-**Relationships:** The Metronome owns its own instance, created through `createSampler` with its C1/C2 map (`/audio/metronome/click.wav` and `/audio/metronome/wood.mp3`), and triggers it for each scheduled beat.
+**Relationships:** The Metronome owns its own instance, created through `createSampler` with its C1/C2 map (`/audio/metronome/click.wav` and `/audio/metronome/wood.mp3`), and triggers it for each scheduled Metro beat. The Pattern service owns a second instance with the same C1/C2 map and triggers it for on-cells.
 
 ## MetronomeService
 
@@ -220,6 +228,22 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Metronome/`
 
-**Relationships:** It is composed by `createAudioServices` (`$APP/src/providers/AudioServices/private/`) from the Tone, Signature, Sampler, and Transport services and consumed via `useAudioServices()`. It subscribes to the transport schedule at `beat` intervals while on, reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` uses the capped derivation (`Math.min(beat + 1, signatureService.num())` outside pre-roll, beat 1 in pre-roll), consumed via `useAudioServices()` by `VisualizationScreen` and `PlayPauseOverlay` for `currentBeat`/`isPlaying`. There is no `tempoService` dependency (`Transport` remains the sole tempo-to-Tone sync owner). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one).
+**Relationships:** It is composed by `createAudioServices` (`$APP/src/providers/AudioServices/private/`) from the Tone, Signature, Sampler, Transport, and Mode services and consumed via `useAudioServices()`. It subscribes to the transport schedule at `beat` intervals while on and in Metro mode (`modeService.mode() === 'metro'`), reading the sounding signature's numerator and denominator to select notes (accent patterns) and duration (`${div}n`) from its C1/C2 sampler instance. `isPlaying` is derived directly from the transport's playing signal, and `currentBeat` uses the capped derivation (`Math.min(beat + 1, signatureService.num())` outside pre-roll, beat 1 in pre-roll), consumed via `useAudioServices()` by `VisualizationScreen` and `PlayPauseOverlay` for `currentBeat`/`isPlaying`. There is no `tempoService` dependency (`Transport` remains the sole tempo-to-Tone sync owner). On start it awaits Tone readiness, guards against a stop issued during the await and against an already-playing transport, then starts the transport; on stop it invalidates a pending start, turns its schedule off, and stops the transport (pause plus rewind, so the beat resets to one). It remains the Transport start/stop/`isPlaying`/`currentBeat` lifecycle owner used by `PlayPauseOverlay` in both modes.
+
+## PatternService
+
+**Responsibility:** Own the Pattern v1 cell state and playback engine: two fixed lanes (`Click`/C1 and `Wood`/C2) with on/off cells stored over a fixed 48-step space, derived `stepsPerMeasure` (`signatureService.num() * 4`), and a Transport-schedule consumer that triggers on-cells.
+
+**Location:** `$APP/src/app/audio/services/Pattern/`
+
+**Relationships:** Composed by `createAudioServices` from Signature, Tempo, Sampler, Transport, and Mode services. It owns its own C1/C2 sampler instance. While `modeService.mode() === 'pattern'`, it subscribes at `beat` intervals and computes each of a beat's four sub-step times as `currentTime + beatStep * (60 / (tempoService.bpm() * signatureService.div()))`, reading `cells()` live so cell edits apply to subsequent steps. `stepsPerMeasure()` derives from the sounding signature, so signature changes apply immediately when stopped and at the next loop while playing. Cells outside the active step range are retained but hidden and silent.
+
+## ModeService
+
+**Responsibility:** Own the active playback mode (`metro` default or `pattern`) through a reactive `mode` accessor and validated `setMode`.
+
+**Location:** `$APP/src/app/audio/services/Mode/`
+
+**Relationships:** Composed by `createAudioServices`; read by `OptionsBar` for the `Mode` select and by `MetronomeService`/`PatternService` to gate their Transport schedules. It is not persisted.
 
 The [musical service layer ADR](../adr/musical-service-layer.md) records the service decision and test evidence. The [application and playback overview](overview.md) describes the lifecycle in context.

@@ -41,6 +41,8 @@ The music-time core is `$APP/src/app/audio/time/`: it holds the pure helpers ove
 
 The `metronomeService` instance obtained via `useAudioServices()` is a consumer of the ported musical service layer: it subscribes to the Transport scheduler at signature-beat intervals and plays accent-pattern notes from its own sampler instance. Playback runs on a computed Timeline loop (one-bar groove by default); the beat unit scales both beat spacing and loop duration, tempo changes apply live, and signature changes apply at the next loop while playing (immediately when stopped). See the [musical service layer design](musical-service-layer.md) and the [musical service layer ADR](../adr/musical-service-layer.md); the earlier [Tone.js playback architecture ADR](../adr/tonejs.md) scheduling paragraphs are superseded by them.
 
+The `patternService` is a sibling Transport-schedule consumer that plays the fixed two-lane Pattern grid at four steps per signature beat while `modeService.mode()` is `pattern`; the metronome schedule is gated to `metro` mode. `ModeService` owns the active mode (default `metro`), exposed through `useAudioServices()` and the options bar's `Mode` select.
+
 Stopping pauses the transport and rewinds to the loop start, so the current beat resets to one.
 
 ## Verification

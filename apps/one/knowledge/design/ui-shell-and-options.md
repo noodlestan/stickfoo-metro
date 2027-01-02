@@ -1,10 +1,10 @@
 # Design: Metro/Pattern Shell and Options
 
-**Purpose:** Describe the delivered Metro One shell: 100% stage, options call-out bar, persistent play/pause overlay, squeezing visualisation options drawer, and App Settings, with other modes and save/load deferred to later milestones.
+**Purpose:** Describe the delivered Metro One shell: 100% stage, options call-out bar, persistent play/pause overlay, squeezing visualisation options drawer, App Settings, and the Metro/Pattern mode chooser, with save/load deferred to later milestones.
 
 ## Modes: Metro vs Pattern
 
-No mode chooser and no Pattern playback or lanes exist yet; Pattern mode and its editor are future (Milestone: Metro Pattern). The delivered Metro voice uses two samples: the measure-start sample `click.wav` (C1) on beat 1 and the ordinary beat sample `wood.mp3` (C2) on every other beat, with no per-beat accents/mutes or sample selection yet (accents editor owned by Milestone: Metro Accents Editor).
+The options bar has a `Mode` select with `Metro` (default, not persisted) and `Pattern`. Metro mode uses the two samples: the measure-start sample `click.wav` (C1) on beat 1 and the ordinary beat sample `wood.mp3` (C2) on every other beat, with no per-beat accents/mutes or sample selection yet (accents editor owned by Milestone: Metro Accents Editor). Pattern mode plays the fixed two-lane grid documented in [edit UI](ui-edit-ui.md): `Click` (`C1`, `/audio/metronome/click.wav`) and `Wood` (`C2`, `/audio/metronome/wood.mp3`) sound together on their on-cells at four steps per signature beat over the sounding signature. Switching mode while playing swaps the active Transport schedule without restarting playback or changing Metro mode's behaviour.
 
 ## 100% Stage
 
@@ -28,14 +28,15 @@ Delivered bar contents in order:
 2. `Tempo (BPM)` `RangeInput` (30–260, step 1, `tempoService.setBpm`)
 3. `+` button (`aria-label="Increase tempo"`)
 4. `{bpm} BPM` readout
-5. `Visualisation` `Select` (`Flash`, `LEDs` only)
-6. `Edit`/`Visualisation` toggle (`aria-expanded`)
-7. `Visualisation options` button (`data-viz-options-toggle`, `aria-expanded`, shown because both delivered visualisations have options)
-8. `Settings` button (`aria-expanded`, opens App Settings)
-9. `About`
-10. `Pin`/`Unpin`
+5. `Mode` `Select` (`Metro`, `Pattern`; default `Metro`)
+6. `Visualisation` `Select` (`Flash`, `LEDs` only)
+7. `Edit`/`Visualisation` toggle (`aria-expanded`)
+8. `Visualisation options` button (`data-viz-options-toggle`, `aria-expanded`, shown because both delivered visualisations have options)
+9. `Settings` button (`aria-expanded`, opens App Settings)
+10. `About`
+11. `Pin`/`Unpin`
 
-The mode chooser, preset name, unsaved indicator, Save, and Load are absent (owned by Milestone: Metro Pattern / Milestone: Metro Save/Load).
+The preset name, unsaved indicator, Save, and Load are absent (owned by Milestone: Metro Save/Load).
 
 Hide/focus behaviour (from `OptionsBar.tsx` and `VisualizationScreen.tsx`): unpinned bar hides immediately on pointer leave from `[data-shell-options]` unless a control inside the bar holds focus; pin overrides leave-hide; activating Edit dismisses the bar and focuses `[data-edit-stage]`, while pointer leave with an EditUI control focused keeps focus and the edit stage.
 
