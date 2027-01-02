@@ -13,7 +13,7 @@ The MVP has three inputs, edited in the Settings dialog (`apps/one/src/app/setti
 ## Settings Application Timing
 
 - Tempo applies live: the Transport service syncs the tempo signal to the Tone transport BPM with an effect, so changes take effect during playback without a restart.
-- Signature edits update the configured signature on the default song part. When playback is stopped, the settings form also pushes the sounding signature immediately, so the display and the next start use the new value at once. While playing, the sounding signature — and with it the displayed beat count, beat spacing, and loop duration — applies at the next loop wrap, never mid-measure.
+- Signature edits update the configured signature on the default song part. When playback is stopped, the settings form calls `Transport.syncSoundingSignature()` and the provider-layer sync applies the new sounding signature immediately, so the display and the next start use the new value at once. While playing, the sounding signature — and with it the displayed beat count, beat spacing, and loop duration — applies at the next loop wrap, never mid-measure.
 
 ## Start and Stop Behaviour
 
