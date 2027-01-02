@@ -1,0 +1,53 @@
+@layer app {
+  .LedSpaces {
+    display: grid;
+    block-size: 100%;
+    inline-size: 100%;
+    place-items: center;
+    align-content: center;
+    gap: 1rem;
+  }
+
+  .-List {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--__led-gap, 12px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .-Led {
+    inline-size: var(--__led-size, 32px);
+    block-size: var(--__led-size, 32px);
+  }
+
+  .-Dot {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: 50%;
+    border: 1px solid var(--__led-on, #ffffff);
+  }
+
+  .-Led[data-state='is-current'] .-Dot {
+    background-color: var(--__led-on, #ffffff);
+  }
+
+  .-Led[data-state='is-previous'] .-Dot {
+    background-color: var(--__led-off, #3a3a3a);
+    opacity: 0.55;
+  }
+
+  .-Led[data-state='is-upcoming'] .-Dot {
+    background-color: var(--__led-off, #3a3a3a);
+    opacity: 0.3;
+  }
+
+  .-Readout {
+    margin: 0;
+    color: var(--__led-on, #ffffff);
+  }
+}

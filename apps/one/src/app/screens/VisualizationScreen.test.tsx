@@ -172,8 +172,8 @@ it('WHEN Play is pressed it plays the expected samples and advances the visible 
 	}
 });
 
-it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, no controls region, and no visualisation selector', async () => {
-	const { dispose } = await renderApplication();
+it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, no controls region, and the Flash default visualisation', async () => {
+	const { container, dispose } = await renderApplication();
 
 	try {
 		const visualizationScreens = document.body.querySelectorAll('main[aria-label="Visualization"]');
@@ -181,8 +181,18 @@ it('WHEN the default route mounts it renders one Visualization landmark with one
 		expect(visualizationScreens).toHaveLength(1);
 		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-beat-spaces]')).toHaveLength(1);
 		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-controls]')).toHaveLength(0);
-		expect(visualizationScreens[0]?.querySelector('select')).toBeNull();
-		expect(visualizationScreens[0]?.querySelector('[data-visualization-mode]')).toBeNull();
+		expect(
+			container.querySelector('[data-shell-stage]')?.getAttribute('data-visualisation-mode'),
+		).toBe('flash');
+
+		findButton('Options').click();
+		await flushAsync();
+
+		const visualisationSelect = findLabelledControl<HTMLSelectElement>(document, 'Visualisation');
+
+		expect(
+			Array.from(visualisationSelect.querySelectorAll('option'), option => option.value),
+		).toEqual(['flash', 'leds']);
 	} finally {
 		dispose();
 	}
@@ -507,6 +517,64 @@ it('WHEN Settings is opened while stopped THEN editing beats per measure and tem
 
 		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
 		expect(container.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN the visualisation is switched while playing THEN LEDs continue the beat stream without restarting playback', async () => {
+	const { container, dispose } = await renderApplication();
+	const sampler = loadMetronomeSamples();
+
+	try {
+		await startMetronome();
+
+		tickAt('100:0:0', 1.25, 'last');
+		await flushAsync();
+		expect(document.body.textContent).toContain('Beat 1 of 4');
+
+		findButton('Options').click();
+		await flushAsync();
+		setSelectValue(findLabelledControl<HTMLSelectElement>(document, 'Visualisation'), 'leds');
+		await flushAsync();
+
+		expect(
+			container.querySelector('[data-shell-stage]')?.getAttribute('data-visualisation-mode'),
+		).toBe('leds');
+		expect(
+			Array.from(container.querySelectorAll('[data-leds] li'), led =>
+				led.getAttribute('data-state'),
+			),
+		).toEqual(['is-current', 'is-upcoming', 'is-upcoming', 'is-upcoming']);
+
+		tickAt('101:0:0', 1.5, 'last');
+		await flushAsync();
+
+		expect(document.body.textContent).toContain('Beat 2 of 4');
+		expect(
+			Array.from(container.querySelectorAll('[data-leds] li'), led =>
+				led.getAttribute('data-state'),
+			),
+		).toEqual(['is-previous', 'is-current', 'is-upcoming', 'is-upcoming']);
+		expect(countRepeats('4n')).toBe(1);
+		expect(sampler.triggerAttackReleaseCalls).toEqual([
+			{ note: 'C1', duration: '4n', scheduledTime: 1.25, velocity: 1 },
+			{ note: 'C2', duration: '4n', scheduledTime: 1.5, velocity: 0.5 },
+		]);
+
+		setSelectValue(findLabelledControl<HTMLSelectElement>(document, 'Visualisation'), 'flash');
+		await flushAsync();
+
+		expect(
+			container.querySelector('[data-shell-stage]')?.getAttribute('data-visualisation-mode'),
+		).toBe('flash');
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+		]);
+		expect(countRepeats('4n')).toBe(1);
 	} finally {
 		dispose();
 	}

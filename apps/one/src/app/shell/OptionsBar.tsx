@@ -1,19 +1,22 @@
-import { Button, Field, Flex, RangeInput } from '@no-comply/standard-ui';
-import { type Component, Show } from 'solid-js';
+import { Button, Field, Flex, RangeInput, Select } from '@no-comply/standard-ui';
+import { type Component, For, Show } from 'solid-js';
 
 import { useAudioServices } from '../../providers/AudioServices';
 import { MAX_BPM, MIN_BPM } from '../audio/services/Tempo';
 
 import styles from './OptionsBar.module.scss';
+import type { VisualisationId } from './types';
 
 export type OptionsBarProps = {
 	isOpen: boolean;
 	isPinned: boolean;
 	isSettingsOpen: boolean;
+	visualisation: VisualisationId;
 	onToggleOpen: () => void;
 	onTogglePin: () => void;
 	onOpenSettings: () => void;
 	onAboutPress: () => void;
+	onVisualisationChange: (visualisation: VisualisationId) => void;
 };
 
 function parseNumber(value: string): number | undefined {
@@ -52,6 +55,12 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 		tempoService.setBpm(tempoService.bpm() + 1);
 	}
 
+	function handleVisualisationChange(value: string): void {
+		if (value === 'flash' || value === 'leds') {
+			props.onVisualisationChange(value);
+		}
+	}
+
 	return (
 		<div class={styles.Options} data-shell-options onMouseLeave={handleMouseLeave}>
 			<Button aria-expanded={props.isOpen} onPress={props.onToggleOpen}>
@@ -88,6 +97,23 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 						</Button>
 						<span>{tempoService.bpm()} BPM</span>
 					</Flex>
+					<Field label="Visualisation">
+						{({ field }) => (
+							<Select
+								id={field.$input.id}
+								value={props.visualisation}
+								onValueChange={handleVisualisationChange}
+							>
+								<For each={['flash', 'leds'] as const}>
+									{visualisation => (
+										<option value={visualisation}>
+											{visualisation === 'flash' ? 'Flash' : 'LEDs'}
+										</option>
+									)}
+								</For>
+							</Select>
+						)}
+					</Field>
 					<Button
 						aria-haspopup="dialog"
 						aria-expanded={props.isSettingsOpen}

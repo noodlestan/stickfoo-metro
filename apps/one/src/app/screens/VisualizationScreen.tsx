@@ -1,18 +1,21 @@
 import { useNavigate } from '@solidjs/router';
-import { type Component, createSignal } from 'solid-js';
+import { type Component, Show, createSignal } from 'solid-js';
 
 import { useAudioServices } from '../../providers/AudioServices';
 import { BeatSpaces, Flash } from '../flash';
 import { SettingsDialog } from '../settings';
 import { OptionsBar, PlayPauseOverlay } from '../shell';
+import type { VisualisationId } from '../shell/types';
+import { LedSpaces } from '../visualisations/leds/LedSpaces';
 
 import styles from './VisualizationScreen.module.scss';
 
 export const VisualizationScreen: Component = () => {
-	const { metronomeService, signatureService } = useAudioServices();
+	const { metronomeService, signatureService, transportService } = useAudioServices();
 	const [isSettingsOpen, setSettingsOpen] = createSignal(false);
 	const [isOptionsOpen, setOptionsOpen] = createSignal(false);
 	const [isOptionsPinned, setOptionsPinned] = createSignal(false);
+	const [visualisation, setVisualisation] = createSignal<VisualisationId>('flash');
 	const navigate = useNavigate();
 
 	function handleOpenSettings(): void {
@@ -38,24 +41,37 @@ export const VisualizationScreen: Component = () => {
 	const beatsPerMeasure = (): number => signatureService.num();
 
 	return (
-		<div class={styles.Stage} data-shell-stage>
+		<div class={styles.Stage} data-shell-stage data-visualisation-mode={visualisation()}>
 			<h1 class={styles.VisuallyHidden}>Metro One</h1>
 			<Flash
 				beatSpaces={
-					<BeatSpaces
-						beatsPerMeasure={beatsPerMeasure()}
-						currentBeat={metronomeService.currentBeat()}
-					/>
+					<Show
+						when={visualisation() === 'leds'}
+						fallback={
+							<BeatSpaces
+								beatsPerMeasure={beatsPerMeasure()}
+								currentBeat={metronomeService.currentBeat()}
+							/>
+						}
+					>
+						<LedSpaces
+							beatsPerMeasure={beatsPerMeasure()}
+							currentBeat={metronomeService.currentBeat()}
+							loopCount={transportService.loopCount()}
+						/>
+					</Show>
 				}
 			/>
 			<OptionsBar
 				isOpen={isOptionsOpen()}
 				isPinned={isOptionsPinned()}
 				isSettingsOpen={isSettingsOpen()}
+				visualisation={visualisation()}
 				onToggleOpen={handleToggleOptions}
 				onTogglePin={handleTogglePin}
 				onOpenSettings={handleOpenSettings}
 				onAboutPress={handleOpenAboutPress}
+				onVisualisationChange={setVisualisation}
 			/>
 			<PlayPauseOverlay
 				beatsPerMeasure={beatsPerMeasure()}
