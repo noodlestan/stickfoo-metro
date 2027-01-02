@@ -9,7 +9,8 @@ import type { MetronomeService, MetronomeServiceDependencies } from './types';
 export function createMetronomeService(
 	dependencies: MetronomeServiceDependencies,
 ): MetronomeService {
-	const { toneService, signatureService, samplerService, transportService } = dependencies;
+	const { toneService, signatureService, samplerService, transportService, modeService } =
+		dependencies;
 
 	const { isReady, sampler } = samplerService.createSampler({
 		map: {
@@ -29,7 +30,12 @@ export function createMetronomeService(
 		}
 	};
 
-	createTransportSchedule(transportService, tick, 'beat', () => isOn());
+	createTransportSchedule(
+		transportService,
+		tick,
+		'beat',
+		() => isOn() && modeService.mode() === 'metro',
+	);
 
 	async function start(): Promise<void> {
 		if (transportService.isPlaying()) {

@@ -43,6 +43,7 @@ beforeEach(() => {
 	// and handlers and re-applies the default BPM on mount, so repeats must be
 	// cleared per test (the mock's clear is a no-op spy; scheduledRepeats is
 	// module-level).
+	samplerRegistry.instances.length = 0;
 	resetTransportMock();
 	window.localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
 });
@@ -83,11 +84,11 @@ function countRepeats(interval: string): number {
 	return scheduledRepeats.filter(candidate => candidate.interval === interval).length;
 }
 
-function findSamplerBySource(source: string) {
+function findSamplerBySource(source: string, index = 0) {
 	const matches = samplerRegistry.instances.filter(candidate =>
 		Object.values(candidate.sampleMap).includes(source),
 	);
-	const sampler = matches[matches.length - 1];
+	const sampler = matches[index];
 	if (sampler === undefined) {
 		throw new Error(`Expected a sampler loaded with ${source}.`);
 	}

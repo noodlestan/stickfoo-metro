@@ -13,6 +13,7 @@ import {
 import { resetTransportMock } from '../../../../test/helpers/transport/resetTransportMock';
 import { transportBpmMock } from '../../../../test/helpers/transport/transportBpmMock';
 import { transportMock } from '../../../../test/helpers/transport/transportMock';
+import { createModeService } from '../Mode';
 import { createSamplerService } from '../Sampler';
 import { createSignatureService } from '../Signature';
 import { createTempoService } from '../Tempo';
@@ -62,6 +63,7 @@ function makeMetronomeService(options: { bpm?: number } = {}) {
 	}
 
 	const signatureService = createSignatureService();
+	const modeService = createModeService();
 	const samplerService = createSamplerServiceDouble();
 	const transportService = createTransportService({
 		timelineService: createTimelineServiceDouble(),
@@ -72,9 +74,17 @@ function makeMetronomeService(options: { bpm?: number } = {}) {
 		signatureService,
 		samplerService,
 		transportService,
+		modeService,
 	});
 
-	return { metronomeService, samplerService, signatureService, tempoService, transportService };
+	return {
+		metronomeService,
+		modeService,
+		samplerService,
+		signatureService,
+		tempoService,
+		transportService,
+	};
 }
 
 function getMetronomeSampler(): ToneSamplerDouble {
@@ -261,4 +271,26 @@ it('WHEN transport time is beyond the sounding numerator THEN currentBeat return
 	getRepeatCallback('32n')(0);
 
 	expect(metronomeService.currentBeat()).toBe(2);
+});
+
+it('WHEN mode is Pattern THEN metronome beats do not trigger samples and switching back resumes', async () => {
+	const { metronomeService, modeService } = makeMetronomeService();
+	const sampler = getMetronomeSampler();
+
+	await metronomeService.start();
+	modeService.setMode('pattern');
+	await new Promise<void>(resolve => setTimeout(resolve, 0));
+
+	tickAt('101:0:0', 1.5);
+
+	expect(sampler.triggerAttackReleaseCalls).toEqual([]);
+
+	transportMock.position = '101:0:2';
+	modeService.setMode('metro');
+	await new Promise<void>(resolve => setTimeout(resolve, 0));
+	tickAt('102:0:0', 2);
+
+	expect(sampler.triggerAttackReleaseCalls).toEqual([
+		{ note: 'C2', duration: '4n', scheduledTime: 2, velocity: 1 },
+	]);
 });

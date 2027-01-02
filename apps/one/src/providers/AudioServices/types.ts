@@ -1,5 +1,7 @@
 import type { CurrentMeasureService } from '../../app/audio/services/CurrentMeasure/types';
 import type { MetronomeService } from '../../app/audio/services/Metronome/types';
+import type { ModeService } from '../../app/audio/services/Mode/types';
+import type { PatternService } from '../../app/audio/services/Pattern/types';
 import type { SamplerService } from '../../app/audio/services/Sampler/types';
 import type { SignatureService } from '../../app/audio/services/Signature/types';
 import type { SongService } from '../../app/audio/services/Song/types';
@@ -17,7 +19,9 @@ export type AudioServices = {
 	tempoService: TempoService;
 	toneService: ToneService;
 	samplerService: SamplerService;
+	modeService: ModeService;
 	transportService: TransportService;
 	metronomeService: MetronomeService;
+	patternService: PatternService;
 	currentMeasureService: CurrentMeasureService;
 };

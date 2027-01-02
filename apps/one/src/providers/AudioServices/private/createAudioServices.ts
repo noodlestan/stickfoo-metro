@@ -1,5 +1,7 @@
 import { createCurrentMeasureService } from '../../../app/audio/services/CurrentMeasure';
 import { createMetronomeService } from '../../../app/audio/services/Metronome';
+import { createModeService } from '../../../app/audio/services/Mode';
+import { createPatternService } from '../../../app/audio/services/Pattern';
 import { createSamplerService } from '../../../app/audio/services/Sampler';
 import { createSignatureService } from '../../../app/audio/services/Signature';
 import { DEFAULT_SONG, createSongService } from '../../../app/audio/services/Song';
@@ -21,6 +23,7 @@ export function createAudioServices(): AudioServices {
 	const tempoService = createTempoService();
 	const toneService = createToneService();
 	const samplerService = createSamplerService();
+	const modeService = createModeService();
 	const transportService = createTransportService({
 		timelineService,
 		tempoService,
@@ -42,6 +45,14 @@ export function createAudioServices(): AudioServices {
 		signatureService,
 		samplerService,
 		transportService,
+		modeService,
+	});
+	const patternService = createPatternService({
+		signatureService,
+		tempoService,
+		samplerService,
+		transportService,
+		modeService,
 	});
 	const currentMeasureService = createCurrentMeasureService({ transportService });
 
@@ -53,8 +64,10 @@ export function createAudioServices(): AudioServices {
 		tempoService,
 		toneService,
 		samplerService,
+		modeService,
 		transportService,
 		metronomeService,
+		patternService,
 		currentMeasureService,
 	};
 }
