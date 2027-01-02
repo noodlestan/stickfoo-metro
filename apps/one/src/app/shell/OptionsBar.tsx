@@ -11,12 +11,19 @@ export type OptionsBarProps = {
 	isOpen: boolean;
 	isPinned: boolean;
 	isEditing: boolean;
+	isDrawerOpen: boolean;
 	visualisation: VisualisationId;
 	onToggleOpen: () => void;
 	onTogglePin: () => void;
 	onToggleEditing: () => void;
+	onToggleDrawer: () => void;
 	onAboutPress: () => void;
 	onVisualisationChange: (visualisation: VisualisationId) => void;
+};
+
+const VISUALISATION_HAS_OPTIONS: Record<VisualisationId, boolean> = {
+	flash: true,
+	leds: true,
 };
 
 function parseNumber(value: string): number | undefined {
@@ -27,6 +34,8 @@ function parseNumber(value: string): number | undefined {
 export const OptionsBar: Component<OptionsBarProps> = props => {
 	const { tempoService } = useAudioServices();
 	let barElement: HTMLDivElement | undefined;
+
+	const hasVisualisationOptions = (): boolean => VISUALISATION_HAS_OPTIONS[props.visualisation];
 
 	function handleMouseLeave(): void {
 		if (barElement?.contains(document.activeElement)) {
@@ -114,6 +123,11 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 					<Button aria-expanded={props.isEditing} onPress={props.onToggleEditing}>
 						{props.isEditing ? 'Visualisation' : 'Edit'}
 					</Button>
+					<Show when={hasVisualisationOptions()}>
+						<Button aria-expanded={props.isDrawerOpen} onPress={props.onToggleDrawer}>
+							Visualisation options
+						</Button>
+					</Show>
 					<Button onPress={props.onAboutPress}>About</Button>
 					<Button onPress={props.onTogglePin}>{props.isPinned ? 'Unpin' : 'Pin'}</Button>
 				</div>

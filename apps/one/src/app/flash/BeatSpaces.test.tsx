@@ -2,15 +2,21 @@
 import { render } from 'solid-js/web';
 import { expect, it } from 'vitest';
 
-import { BeatSpaces } from './BeatSpaces';
+import { BeatSpaces, type FlashBeatOptions } from './BeatSpaces';
 
-function renderBeatSpaces(beatsPerMeasure: number, currentBeat?: number) {
+function renderBeatSpaces(
+	beatsPerMeasure: number,
+	currentBeat?: number,
+	options?: FlashBeatOptions,
+) {
 	const container = document.createElement('div');
 
 	document.body.append(container);
 
 	const dispose = render(
-		() => <BeatSpaces beatsPerMeasure={beatsPerMeasure} currentBeat={currentBeat} />,
+		() => (
+			<BeatSpaces beatsPerMeasure={beatsPerMeasure} currentBeat={currentBeat} options={options} />
+		),
 		container,
 	);
 
@@ -142,6 +148,44 @@ it('WHEN beats are rendered the list exposes the beat count as a --__beats custo
 
 		expect(list?.getAttribute('aria-label')).toBe('Beats');
 		expect(list?.style.getPropertyValue('--__beats')).toBe('12');
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN no options are supplied it exposes the current Flash values as custom properties', () => {
+	const { container, dispose } = renderBeatSpaces(4);
+
+	try {
+		const list = container.querySelector('ol');
+
+		expect(list?.style.getPropertyValue('--__beat-current')).toBe('#ffffff');
+		expect(list?.style.getPropertyValue('--__beat-previous')).toBe('#808080');
+		expect(list?.style.getPropertyValue('--__beat-upcoming')).toBe('#000000');
+		expect(list?.style.getPropertyValue('--__beat-number-colour')).toBe('#ff0000');
+		expect(list?.style.getPropertyValue('--__beat-number-weight')).toBe('700');
+		expect(list?.style.getPropertyValue('--__beat-number-vmin')).toBe('70');
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN options are supplied it exposes them as custom properties', () => {
+	const { container, dispose } = renderBeatSpaces(4, 1, {
+		currentColour: '#112233',
+		previousColour: '#808080',
+		upcomingColour: '#000000',
+		numberColour: '#ff0000',
+		numberWeight: 400,
+		numberScaleVmin: 100,
+	});
+
+	try {
+		const list = container.querySelector('ol');
+
+		expect(list?.style.getPropertyValue('--__beat-current')).toBe('#112233');
+		expect(list?.style.getPropertyValue('--__beat-number-weight')).toBe('400');
+		expect(list?.style.getPropertyValue('--__beat-number-vmin')).toBe('100');
 	} finally {
 		dispose();
 	}

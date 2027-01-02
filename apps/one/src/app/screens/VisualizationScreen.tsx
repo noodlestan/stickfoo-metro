@@ -4,9 +4,16 @@ import { type Component, Show, createEffect, createSignal } from 'solid-js';
 import { useAudioServices } from '../../providers/AudioServices';
 import { EditUI } from '../edit-ui/EditUI';
 import { BeatSpaces, Flash } from '../flash';
-import { OptionsBar, PlayPauseOverlay } from '../shell';
+import { DEFAULT_FLASH_BEAT_OPTIONS, type FlashBeatOptions } from '../flash/BeatSpaces';
+import {
+	FlashOptions,
+	LedOptionsView,
+	OptionsBar,
+	PlayPauseOverlay,
+	VisualisationOptionsDrawer,
+} from '../shell';
 import type { VisualisationId } from '../shell/types';
-import { LedSpaces } from '../visualisations/leds/LedSpaces';
+import { DEFAULT_LED_OPTIONS, type LedOptions, LedSpaces } from '../visualisations/leds/LedSpaces';
 
 import styles from './VisualizationScreen.module.scss';
 
@@ -16,6 +23,11 @@ export const VisualizationScreen: Component = () => {
 	const [isOptionsOpen, setOptionsOpen] = createSignal(false);
 	const [isOptionsPinned, setOptionsPinned] = createSignal(false);
 	const [visualisation, setVisualisation] = createSignal<VisualisationId>('flash');
+	const [flashOptions, setFlashOptions] = createSignal<FlashBeatOptions>(
+		DEFAULT_FLASH_BEAT_OPTIONS,
+	);
+	const [ledOptions, setLedOptions] = createSignal<LedOptions>(DEFAULT_LED_OPTIONS);
+	const [isDrawerOpen, setDrawerOpen] = createSignal(false);
 	const navigate = useNavigate();
 
 	let editStageElement: HTMLElement | undefined;
@@ -36,6 +48,14 @@ export const VisualizationScreen: Component = () => {
 		});
 	}
 
+	function handleToggleDrawer(): void {
+		setDrawerOpen(open => !open);
+	}
+
+	function handleCloseDrawer(): void {
+		setDrawerOpen(false);
+	}
+
 	function handleOpenAboutPress(): void {
 		navigate('/about');
 	}
@@ -51,7 +71,12 @@ export const VisualizationScreen: Component = () => {
 	const beatsPerMeasure = (): number => signatureService.num();
 
 	return (
-		<div class={styles.Stage} data-shell-stage data-visualisation-mode={visualisation()}>
+		<div
+			class={styles.Stage}
+			data-shell-stage
+			data-visualisation-mode={visualisation()}
+			data-drawer-open={String(isDrawerOpen())}
+		>
 			<h1 class={styles.VisuallyHidden}>Metro One</h1>
 			<Show
 				when={!isEditing()}
@@ -77,6 +102,7 @@ export const VisualizationScreen: Component = () => {
 								<BeatSpaces
 									beatsPerMeasure={beatsPerMeasure()}
 									currentBeat={metronomeService.currentBeat()}
+									options={flashOptions()}
 								/>
 							}
 						>
@@ -84,19 +110,30 @@ export const VisualizationScreen: Component = () => {
 								beatsPerMeasure={beatsPerMeasure()}
 								currentBeat={metronomeService.currentBeat()}
 								loopCount={transportService.loopCount()}
+								options={ledOptions()}
 							/>
 						</Show>
 					}
 				/>
+				<VisualisationOptionsDrawer isOpen={isDrawerOpen()} onClose={handleCloseDrawer}>
+					<Show
+						when={visualisation() === 'leds'}
+						fallback={<FlashOptions options={flashOptions()} onChange={setFlashOptions} />}
+					>
+						<LedOptionsView options={ledOptions()} onChange={setLedOptions} />
+					</Show>
+				</VisualisationOptionsDrawer>
 			</Show>
 			<OptionsBar
 				isOpen={isOptionsOpen()}
 				isPinned={isOptionsPinned()}
 				isEditing={isEditing()}
+				isDrawerOpen={isDrawerOpen()}
 				visualisation={visualisation()}
 				onToggleOpen={handleToggleOptions}
 				onTogglePin={handleTogglePin}
 				onToggleEditing={handleToggleEditing}
+				onToggleDrawer={handleToggleDrawer}
 				onAboutPress={handleOpenAboutPress}
 				onVisualisationChange={setVisualisation}
 			/>

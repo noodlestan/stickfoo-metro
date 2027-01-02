@@ -14,21 +14,25 @@
     display: grid;
     min-inline-size: 0;
     place-items: center;
-    color: red;
-    font-size: clamp(1rem, calc(70vmin / var(--__beats, 4)), 10rem);
-    font-weight: 700;
+    color: var(--__beat-number-colour, red);
+    font-size: clamp(
+      1rem,
+      calc(calc(var(--__beat-number-vmin, 70) * 1vmin) / var(--__beats, 4)),
+      10rem
+    );
+    font-weight: var(--__beat-number-weight, 700);
     line-height: 1;
 
     &[data-state='is-current'] {
-      background-color: white;
+      background-color: var(--__beat-current, white);
     }
 
     &[data-state='is-previous'] {
-      background-color: gray;
+      background-color: var(--__beat-previous, gray);
     }
 
     &[data-state='is-upcoming'] {
-      background-color: black;
+      background-color: var(--__beat-upcoming, black);
     }
   }
 }

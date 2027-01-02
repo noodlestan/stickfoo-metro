@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { findButtonByAccessibleName } from '../../test/helpers/browser/findButtonByAccessibleName';
 import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
 import { flushAsync } from '../../test/helpers/browser/flushAsync';
 import { renderApplication } from '../../test/helpers/browser/renderApplication';
@@ -605,6 +606,59 @@ it('WHEN the visualisation is switched while playing THEN LEDs continue the beat
 			'is-upcoming',
 		]);
 		expect(countRepeats('4n')).toBe(1);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN the drawer is opened THEN the viz squeezes, Flash options apply, and switching to LEDs swaps the drawer contents', async () => {
+	const { container, dispose } = await renderApplication();
+
+	try {
+		findButton('Options').click();
+		await flushAsync();
+		findButton('Visualisation options').click();
+		await flushAsync();
+
+		const stage = container.querySelector('[data-shell-stage]');
+		const drawer = container.querySelector('[data-viz-drawer]');
+
+		expect(stage?.getAttribute('data-drawer-open')).toBe('true');
+		expect(drawer).not.toBeNull();
+
+		setInputValue(
+			findLabelledControl<HTMLInputElement>(drawer as HTMLElement, 'Current beat colour'),
+			'#112233',
+		);
+		await flushAsync();
+
+		expect(
+			container
+				.querySelector<HTMLOListElement>('[data-flash-beat-spaces] ol')
+				?.style.getPropertyValue('--__beat-current'),
+		).toBe('#112233');
+
+		setSelectValue(findLabelledControl<HTMLSelectElement>(document, 'Visualisation'), 'leds');
+		await flushAsync();
+
+		expect(container.querySelector('[data-viz-drawer]')).not.toBeNull();
+		expect(drawer?.textContent).toContain('LED size');
+		expect(drawer?.textContent).not.toContain('Current beat colour');
+
+		setInputValue(findLabelledControl<HTMLInputElement>(drawer as HTMLElement, 'LED size'), '48');
+		await flushAsync();
+
+		expect(
+			container
+				.querySelector<HTMLOListElement>('[data-leds]')
+				?.style.getPropertyValue('--__led-size'),
+		).toBe('48px');
+
+		findButtonByAccessibleName(drawer as HTMLElement, 'Close visualisation options').click();
+		await flushAsync();
+
+		expect(container.querySelector('[data-viz-drawer]')).toBeNull();
+		expect(stage?.getAttribute('data-drawer-open')).toBe('false');
 	} finally {
 		dispose();
 	}

@@ -2,7 +2,13 @@
   .Stage {
     position: fixed;
     inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
+  }
+
+  .Stage[data-drawer-open='true'] {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .VisuallyHidden {
