@@ -1,27 +1,28 @@
 # Design: Metro/Pattern Edit UI
 
-**Purpose:** Define the shared, scrollable option groups of the Metro/Pattern edit UI and the two mode-specific grid editors composed into it.
+**Purpose:** Define the delivered Metro edit UI groups and empty grid-editor slot; deferred groups and editors are future.
 
-> This is the **edit UI**, not an "edit mode": it occupies 100% of the stage on demand (see [Metro/Pattern shell and options](ui-shell-and-options.md)) while playback controls stay one tap away. The word "settings" is retired for these controls — they are **options**.
+> This is the **edit UI**, not an "edit mode": it occupies 100% of the stage on demand (see [Metro/Pattern shell and options](ui-shell-and-options.md)) while playback controls stay one tap away. The word "settings" survives only as `App Settings` for global defaults (see [Metro/Pattern shell and options](ui-shell-and-options.md)); otherwise these controls are **options**.
 
 ## Principles
 
-- **Vertically scrollable** over the full stage height; long option lists must never clip.
-- Options are **grouped and collapsible**. Groups expand/collapse independently; the Measure group is expanded by default.
-- **Composition, not inheritance:** Metro and Pattern edit UIs are composed from the same common groups. Each mode composes all common groups plus exactly one mode-specific grid editor. Neither mode owns a private copy of the common options.
-- While a mode is playing, its visualisation **or** its edit UI fills the stage — never a settings dialog over a hidden stage.
+`$APP/src/app/edit-ui/EditUI.tsx` (`data-edit-ui`, vertically scrollable) and `OptionGroup.tsx` (`aria-expanded` header button, `data-option-group-content`): Measure expanded by default. `MetroGridEditorSlot` renders `null`. Opening Edit dismisses the options bar and focuses `[data-edit-stage]`; `OptionsBar`/`PlayPauseOverlay` persist (see [Metro/Pattern shell and options](ui-shell-and-options.md) for hide/focus detail). The edit UI fills the stage instead of showing an overlay over a hidden stage.
 
 ## Common Groups (both modes)
 
 ### Measure
 
-Expanded by default. The three foundational play options:
+Expanded by default. Delivered labels and bounds from `MeasureGroup.tsx`:
 
-- **Tempo** (BPM).
-- **Num beats** (beats per measure).
-- **Beat base** (the beat unit / denominator currently offered as 2, 4, 8, 16).
+- `Tempo (BPM)` (30–260)
+- `Beats per measure` (1–12 integers)
+- `Beat unit` (`2`, `4`, `8`, `16`)
+
+Point to `components.md` (iteration 2) for `MeasureGroup` ownership and `musical-service-layer.md` for live-tempo / stopped-immediate / next-loop signature semantics.
 
 ### Practice Time
+
+Not delivered in the current shell (absent until its owning milestone, adopted bundle A). Descriptive text retained as future framing only.
 
 Either/or session bounds:
 
@@ -32,15 +33,21 @@ Exactly one bounds a session; selecting one disables the other.
 
 ### Count
 
+Not delivered in the current shell (absent until its owning milestone, adopted bundle A). Descriptive text retained as future framing only.
+
 - **Num beats** count-in / count display options for the current measure structure (beat counting affordances shared by both modes).
 
 ### Speedup / Slowdown
+
+Not delivered in the current shell (absent until its owning milestone, adopted bundle A). Descriptive text retained as future framing only.
 
 - **When** it engages (after N loops / at elapsed time / immediately — exact trigger set decided in implementation).
 - **By how much** (tempo step or percentage per engagement).
 - **Limits** (minimum/maximum BPM the ramp respects, in addition to the global 30–260 bounds).
 
 ### Mute
+
+Not delivered in the current shell (absent until its owning milestone, adopted bundle A). Descriptive text retained as future framing only.
 
 - **When** muting engages (e.g. every Nth loop, after N loops).
 - **For how long** (duration in loops/time).
@@ -49,7 +56,7 @@ Mute applies to playback in whichever mode is active; it is one shared group, no
 
 ## Mode-Specific Grid Editors
 
-Exactly one grid editor is composed per mode, after the common groups.
+`MetroGridEditorSlot` currently renders `null` (Metro grid editor arrives with Milestone: Metro Accents Editor); the Pattern grid editor is absent with Pattern mode (Milestone: Metro Pattern). Retained bullet descriptions are future framing only.
 
 ### Metro Grid Editor
 

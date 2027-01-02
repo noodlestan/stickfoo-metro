@@ -9,17 +9,16 @@
 
 ## Design Documents
 
-| Document                                                                             | Purpose                                                                                           |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| [design/ux-mvp.md](design/ux-mvp.md)                                                 | Minimum viable user experience                                                                    |
-| [design/overview.md](design/overview.md)                                             | Completed MVP application structure and playback scheduling lifecycle                             |
-| [design/components.md](design/components.md)                                         | Completed MVP application components and playback service ownership, locations, and relationships |
-| [design/musical-service-layer.md](design/musical-service-layer.md)                   | Ported timeline/scheduler service layer, boundaries, and consumers                                |
-| [design/workarounds-and-technical-debt.md](design/workarounds-and-technical-debt.md) | Tone/Solid workarounds and accepted technical debt                                                |
-| [design/testing-and-mocking.md](design/testing-and-mocking.md)                       | Service-layer testing strategy, doubles, and fidelity limits                                      |
-| [design/ui-shell-and-options.md](design/ui-shell-and-options.md)                     | Post-MVP shell: Metro/Pattern modes, options bar, overlays, app settings, save/load               |
-| [design/ui-edit-ui.md](design/ui-edit-ui.md)                                         | Shared Metro/Pattern edit UI groups and grid editors                                              |
-| [design/ui-visualisation-modes.md](design/ui-visualisation-modes.md)                 | Flash / LEDs / Classic visualisation contract and per-viz options                                 |
+| Document                                                                             | Purpose                                                                                                          |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| [design/overview.md](design/overview.md)                                             | Delivered application structure and playback scheduling lifecycle                                                |
+| [design/components.md](design/components.md)                                         | Application component and playback service ownership, locations, and relationships                               |
+| [design/musical-service-layer.md](design/musical-service-layer.md)                   | Ported timeline/scheduler service layer, boundaries, and consumers                                               |
+| [design/workarounds-and-technical-debt.md](design/workarounds-and-technical-debt.md) | Tone/Solid workarounds and accepted technical debt                                                               |
+| [design/testing-and-mocking.md](design/testing-and-mocking.md)                       | Service-layer testing strategy, doubles, and fidelity limits                                                     |
+| [design/ui-shell-and-options.md](design/ui-shell-and-options.md)                     | Delivered shell: 100% stage, options bar, overlays, squeezing drawer, App Settings; deferred modes and save/load |
+| [design/ui-edit-ui.md](design/ui-edit-ui.md)                                         | Delivered Metro edit UI groups and empty grid-editor slot; deferred groups and editors                           |
+| [design/ui-visualisation-modes.md](design/ui-visualisation-modes.md)                 | Delivered Flash and LEDs visualisations and options; Classic planned                                             |
 
 ## Decision Records
 

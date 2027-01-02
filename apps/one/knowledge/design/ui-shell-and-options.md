@@ -1,77 +1,52 @@
 # Design: Metro/Pattern Shell and Options
 
-**Purpose:** Define the post-MVP application shell: two listening modes (**Metro** and **Pattern**) sharing one playback model, one 100%-screen stage, a call-out options bar, persistent play/pause overlay, app settings, and unified save/load.
-
-> The delivered MVP interface is documented separately in [UX MVP](ux-mvp.md); that document is being diluted as this design is implemented.
+**Purpose:** Describe the delivered Metro One shell: 100% stage, options call-out bar, persistent play/pause overlay, squeezing visualisation options drawer, and App Settings, with other modes and save/load deferred to later milestones.
 
 ## Modes: Metro vs Pattern
 
-The app has exactly two listening modes. They differ only in **what you hear** and **how you configure it** — playback mechanics (tempo, measure length, loop) are shared.
-
-- **Metro** — one fixed voice: 2 or 3 fixed samples (measure-start, ordinary beat, and the subdivision sample as the feature's third sample) sounding on the beat structure, with per-beat editable accents/mutes and an accent-volume amount. See [Metro/Pattern edit UI](ui-edit-ui.md).
-- **Pattern** — different lanes, one assignable sample per lane, each with editable volume and on/off cells. The pattern is still one measure.
-
-There is no separate Practice mode. Practice-time behaviours (counting loops or elapsed time, speedup/slowdown, muting windows) are play options inside both modes (edit UI groups), not a mode.
-
-Song mode is a later composition over patterns/loops and is out of scope here; the shell must not preclude it.
+No mode chooser and no Pattern playback or lanes exist yet; Pattern mode and its editor are future (Milestone: Metro Pattern). The delivered Metro voice uses two samples: the measure-start sample `click.wav` (C1) on beat 1 and the ordinary beat sample `wood.mp3` (C2) on every other beat, with no per-beat accents/mutes or sample selection yet (accents editor owned by Milestone: Metro Accents Editor).
 
 ## 100% Stage
 
-Whatever the current mode, it uses 100% of the screen:
+`$APP/src/app/screens/VisualizationScreen.tsx` + `.module.scss`: a fixed full-viewport stage (`data-shell-stage`), with a visually-hidden `Metro One` `h1`, and grid rows `minmax(0, 1fr)` (or `minmax(0, 1fr) auto` when `data-drawer-open="true"`). Three stage states:
 
-- The **visualisation** (see [visualisation modes](ui-visualisation-modes.md)) fills the stage while playing/listening.
-- The **edit UI** (see [Metro/Pattern edit UI](ui-edit-ui.md)) fills the stage while configuring — the user explicitly called this the _edit UI_, not "edit mode".
-- Nothing else (headers, footers, settings forms) permanently occupies stage space.
+- visualisation — `Flash` `Surface` with `aria-label="Visualization"` hosting `BeatSpaces` or `LedSpaces` by `data-visualisation-mode`;
+- edit UI — `data-edit-stage` hosting `EditUI`;
+- App Settings — `data-app-settings`, highest precedence.
+
+No headers/footers permanently occupy stage space.
 
 ## Permanent Overlays
 
-Two controls float over the stage at all times, in both the visualisation and the edit UI:
-
-- **Options call-out button** — top-left corner. Opens/closes the options bar.
-- **Play/pause button** — bottom-right corner. Starts and pauses playback from any view (visualisation or edit UI) without opening anything.
+`OptionsBar` (top-left toggle labelled `Options`, `data-options-toggle`, `aria-expanded`) and `$APP/src/app/shell/PlayPauseOverlay.tsx` (bottom-right, dynamic `Play`/`Pause` button, `Beat X of Y`, polite `Playing`/`Stopped` live region, and `Failed to start metronome.` alert). `PlayPauseOverlay` reuses `metronomeService.start()`/`stop()` exactly (stop = pause plus rewind, no true-pause service). Both components render in the visualisation and edit stages and remain mounted while App Settings is open; `VisualisationOptionsDrawer` renders only in the visualisation stage, and `AppSettings` takes stage precedence over both the visualisation and edit stages.
 
 ## Options Bar
 
-A bar called out from the top-left button, containing exactly:
+Delivered bar contents in order:
 
-1. **Mode chooser** — Metro / Pattern.
-2. **Tempo control** — current tempo slider with `−`/`+` quick buttons on either side.
-3. **Edit button** — switch the stage to the edit UI (and back to the visualisation).
-4. **Visualisation dropdown** — switch visualisation (Flash / LEDs / Classic).
-5. **Visualisation options button** — opens the visualisation options drawer (only when the current visualisation has options).
-6. **Preset name** — the current preset's name.
-7. **Unsaved indicator** — shown when the current configuration differs from the named preset.
-8. **Save button** — save as new or override the existing preset.
-9. **Load button** — open the unified load screen.
-10. **Settings button** — open App Settings.
-11. **Pin button** — make the options bar sticky so it does not disappear automatically.
-12. **About button**.
+1. `−` button (`aria-label="Decrease tempo"`)
+2. `Tempo (BPM)` `RangeInput` (30–260, step 1, `tempoService.setBpm`)
+3. `+` button (`aria-label="Increase tempo"`)
+4. `{bpm} BPM` readout
+5. `Visualisation` `Select` (`Flash`, `LEDs` only)
+6. `Edit`/`Visualisation` toggle (`aria-expanded`)
+7. `Visualisation options` button (`data-viz-options-toggle`, `aria-expanded`, shown because both delivered visualisations have options)
+8. `Settings` button (`aria-expanded`, opens App Settings)
+9. `About`
+10. `Pin`/`Unpin`
 
-Unpinned, the bar disappears automatically (timeout/leave); pinned, it stays until unpinned or closed. Its exact motion/timing is an implementation detail of the shell, not a mode concern.
+The mode chooser, preset name, unsaved indicator, Save, and Load are absent (owned by Milestone: Metro Pattern / Milestone: Metro Save/Load).
+
+Hide/focus behaviour (from `OptionsBar.tsx` and `VisualizationScreen.tsx`): unpinned bar hides immediately on pointer leave from `[data-shell-options]` unless a control inside the bar holds focus; pin overrides leave-hide; activating Edit dismisses the bar and focuses `[data-edit-stage]`, while pointer leave with an EditUI control focused keeps focus and the edit stage.
 
 ## Visualisation Options Drawer
 
-The visualisation options open in a **non-modal drawer from the bottom**:
-
-- It must not hide the visualisation: the viz **squeezes** (shrinks/reflows) so options and visualisation remain visible side by side (stacked: options below, viz above).
-- On small screens not all options fit at once. Whether they scroll, use tabs, or both is decided during implementation of that visualisation's options — the contract is only: viz stays visible, options stay reachable.
-- Contents are per-visualisation (colours, sizes, show/hide toggles, and which readouts the viz displays — tempo, measure/pattern length, loop count, elapsed time, etc.). See [visualisation modes](ui-visualisation-modes.md).
+`$APP/src/app/shell/VisualisationOptionsDrawer.tsx` + `.module.scss`: non-modal `section` (`aria-label="Visualisation options"`, `data-viz-drawer`, `id="viz-options-drawer"`, `max-block-size: 45dvh`, `overflow-y: auto`), anchored to the stage bottom. Opening sets `data-drawer-open="true"` so the visualisation squeezes above the drawer (`minmax(0, 1fr) auto`) rather than being covered, and closing re-expands it. Rendered only in the visualisation stage. Contents switch between `$APP/src/app/shell/FlashOptions.tsx` and `LedOptionsView` (option values and defaults are canonically owned by [visualisation modes](ui-visualisation-modes.md) — point to it, do not duplicate them). Focus moves to the drawer's Close button on open; closing restores focus to `[data-viz-options-toggle]`, falling back to `[data-options-toggle]` when the bar is hidden.
 
 ## App Settings
 
-The Settings button opens **App Settings** — global application preferences only, distinct from per-mode play options:
-
-- Default mode (Metro or Pattern at startup).
-- Default visualisation.
-- Default preset.
-
-App Settings contains no tempo, signature, accent, lane, or sample controls; those are play options in the edit UI.
+`$APP/src/app/shell/AppSettings.tsx` full-stage surface (`data-app-settings`, `Display level={2}` "App Settings") with exactly one preference, `Default visualisation` (`Flash`/`LEDs`), plus `Close`. No default mode, default preset, tempo, signature, accent, lane, or sample controls. `$APP/src/app/shell/appSettings.ts` contract: key `metro-one:app-settings:v1`, JSON `{"defaultVisualisation":"flash"|"leds"}` only; `loadAppSettings()` reads once at screen creation and seeds both the visualisation and default signals, with missing/invalid/malformed/throwing storage falling back to `flash`; changing the preference applies immediately and calls `saveAppSettings()`, which writes best-effort and swallows exceptions.
 
 ## Save and Load
 
-Available in either mode, from the options bar:
-
-- **Save** — choose **new** (name a new preset) or **override existing** (replace the named preset). The preset name + unsaved indicator in the options bar reflect this state.
-- **Load** — one unified load screen listing existing presets with their names and attributes, with a **Metro / Pattern** filter at the top (a Song filter joins it later). Loading applies the preset to the current mode; deleting requires confirmation.
-
-Presets are mode-specific content (a Metro preset stores Metro configuration; a Pattern preset stores lanes/cells/sample assignments/volumes) under one shared save/load surface.
+Absent/unimplemented (owned by Milestone: Metro Save/Load); no preset state, naming, or storage exists. Save/Load intent is future framing only.
