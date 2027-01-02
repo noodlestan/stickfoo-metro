@@ -26,9 +26,9 @@ Tone's `loop` setter stamps a timeline value at `now()` (lookahead-shifted); tic
 
 Callbacks run a lookahead before their audio time, so setting the UI `time` signal inside the `32n` callback makes Flash anticipate clicks by ~100ms (a third of a beat at 200bpm). UI updates are deferred with `getDraw().schedule(..., seconds)` to their audio time. Signature sync for audio decisions stays immediate where the scheduler needs it; the measure tracker dedupes double pushes.
 
-### W6. `createRoot` around memo/effect singletons
+### W6. Reactive owner for provider-composed services
 
-Service singletons are created at module import, outside any Solid root. Effects, memos, and cleanups created there warn ("computations created outside a `createRoot`…") and are never disposed. Singleton construction in `Song`, `Signature`, `Timeline`, `Transport`, and `Metronome` index files is wrapped in `createRoot`, making the app-lifetime computations owned. Signal-only singletons need no wrap.
+Services are composed by `createAudioServices` inside `AudioServicesProvider` (`$APP/src/providers/AudioServices/`), so effects, memos, and cleanups are created under the provider component's reactive owner and disposed with it; there are no `createRoot` wrappers at composition.
 
 ### W7. Quarter units vs signature-beat units
 
@@ -40,11 +40,11 @@ Service singletons are created at module import, outside any Solid root. Effects
 
 ### W9. AudioContext startup warnings (pre-existing)
 
-Creating samplers at import time makes Tone attempt to start its context before a user gesture, logging "An AudioContext was prevented from starting automatically". This predates the port (the baseline slot sampler did the same). Deferring sampler creation to first `start()` would silence it; accepted for now.
+Creating the sampler when the provider graph is composed at app mount makes Tone attempt to start its context before a user gesture, logging "An AudioContext was prevented from starting automatically". This predates the port (the baseline slot sampler did the same). Deferring sampler creation to first `start()` would silence it; accepted for now.
 
 ## Technical Debt
 
-- **D1. Import-time seeding (sanctioned MVP composition).** App-lifetime `index.ts` singletons are composed outside the providers in the seed order `SongParts` → `Song` → `Signature` → `Timeline` → `Transport` → `Metronome`/`CurrentMeasure`; `Song` seeds the default song at import, and `Transport/index.ts` calls `setLoopOn(songService.loop().on)` at import. The sanctioned Tone access points are `getTransport()` in the `Transport` factory, `getDraw()` there, and the `Tone` service. Its remedy — explicit entry-point graph construction and Tone transport injection into `createTransportService` — remains deferred to library extraction / post-MVP entry-point construction, not an open defect of this plan.
+- **D1. Provider seeding (sanctioned MVP composition).** `createAudioServices` (`$APP/src/providers/AudioServices/private/createAudioServices.ts`) composes the graph, seeds the default song with `setData(DEFAULT_SONG)`, and applies loop state with `setLoopOn(songService.loop().on)` during composition, in the same order the removed indexes used. The sanctioned Tone access points are `getTransport()` in the `Transport` factory, `getDraw()` there, and the `Tone` service. Entry-point graph construction now exists as the provider factory; Tone transport injection into `createTransportService` remains deferred as before, not an open defect of this plan.
 - **D2. Mock fidelity limits.** The transport double derives `getTicksAtTime` from a mutable `position` string and ignores its argument by default, so tests can pass while real Tone contract details (argument domains, loop stamps, lookahead) are violated — this hid two production defects. Tests now pin the known contracts, but real timing behaviour is only verifiable by listening in a browser (see [testing and mocking](testing-and-mocking.md)).
 - **D3. Dual time-derivation paths.** Registration-time reads parse the `position` string; callback-time reads use ticks. Both must stay consistent with the same conversion helpers.
 - **D4. Loop-window application is belt-and-braces.** The window is applied at `start()` and by an effect keyed on `loopCount` (`jumpToTime` refreshes the sounding snapshot without applying the window). Correct today, but the coupling is indirect; a single explicit `applyLoopWindow` call site at each sync boundary would be clearer.

@@ -20,7 +20,7 @@ All timing is expressed in musical units, never in Tone bar/beat/sixteenth notat
 
 ## Services
 
-Playback services live under `$APP/src/app/audio/services/`. Factories take explicit dependencies; `index.ts` files compose singletons (wrapped in Solid `createRoot` where the factory creates memos/effects).
+Playback services live under `$APP/src/app/audio/services/`. Factories take explicit dependencies and are composed by the `createAudioServices` factory inside `AudioServicesProvider` (`$APP/src/providers/AudioServices/`); service `index.ts` files export factories, constants, and types only.
 
 | Service          | Owns                                                                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

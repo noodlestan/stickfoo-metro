@@ -10,13 +10,14 @@ The browser document is `apps/one/index.html`. It provides the `root` element an
 
 The application composition is owned by `apps/one/src/app.tsx`. It places `SystemContextProvider` outside `Router`, supplies `AppRoot` as the router root, and renders the route declarations inside the router.
 
-`apps/one/src/app/AppRoot.tsx` composes `AppServicesProvider` outside `UIRootProvider`. The implemented provider order is:
+`apps/one/src/app/AppRoot.tsx` composes `AudioServicesProvider` outside `AppServicesProvider` outside `UIRootProvider`. The implemented provider order is:
 
 1. `SystemContextProvider`
 2. `Router`
-3. `AppServicesProvider`
-4. `UIRootProvider`
-5. The active route screen
+3. `AudioServicesProvider`
+4. `AppServicesProvider`
+5. `UIRootProvider`
+6. The active route screen
 
 The router must remain outside `AppServicesProvider`: the service provider reads router location state. The UI root consumes system and settings contexts provided by the surrounding application boundary. `UIRootProvider` renders `ThemeStandard` and the system/settings contexts only — no `@no-comply/solid-dev-tools` `DebugStyles` ships in the UI root.
 
@@ -34,11 +35,11 @@ The route and provider structure is separate from the playback service layer. Se
 
 The playback services are under `$APP/src/app/audio/services/`. The `$APP` and `$METRO` roots are defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
-There are two sanctioned composition roots. The providers (`SystemContextProvider`, `AppServicesProvider`, `UIRootProvider`) wire UI/system contexts only. The audio singletons are composed in the service `index.ts` files outside the providers, in the documented seed order `SongParts` → `Song` → `Signature` → `Timeline` → `Transport` → `Metronome`/`CurrentMeasure`; screens and settings import those singletons directly.
+There are two sanctioned composition roots. The providers (`SystemContextProvider`, `AppServicesProvider`, `UIRootProvider`) wire UI/system contexts only. `AudioServicesProvider` (`$APP/src/providers/AudioServices/`) composes the audio graph via its private `createAudioServices` factory, and consumers read it through `useAudioServices()`.
 
 The music-time core is `$APP/src/app/audio/time/`: it holds the pure helpers over musical-time data (the `findMeasure*` lookups, `TimelineError`, `getLoopWindow`, `getBeatsFromSignature`, plus `constants.ts`/`utils.ts` conversions), so `services/Timeline/` is the memo service only.
 
-The module-level `metronomeService` is a consumer of the ported musical service layer: it subscribes to the Transport scheduler at signature-beat intervals and plays accent-pattern notes from its own sampler instance. Playback runs on a computed Timeline loop (one-bar groove by default); the beat unit scales both beat spacing and loop duration, tempo changes apply live, and signature changes apply at the next loop while playing (immediately when stopped). See the [musical service layer design](musical-service-layer.md) and the [musical service layer ADR](../adr/musical-service-layer.md); the earlier [Tone.js playback architecture ADR](../adr/tonejs.md) scheduling paragraphs are superseded by them.
+The `metronomeService` instance obtained via `useAudioServices()` is a consumer of the ported musical service layer: it subscribes to the Transport scheduler at signature-beat intervals and plays accent-pattern notes from its own sampler instance. Playback runs on a computed Timeline loop (one-bar groove by default); the beat unit scales both beat spacing and loop duration, tempo changes apply live, and signature changes apply at the next loop while playing (immediately when stopped). See the [musical service layer design](musical-service-layer.md) and the [musical service layer ADR](../adr/musical-service-layer.md); the earlier [Tone.js playback architecture ADR](../adr/tonejs.md) scheduling paragraphs are superseded by them.
 
 Stopping pauses the transport and rewinds to the loop start, so the current beat resets to one.
 
@@ -58,6 +59,6 @@ npm run ci
 
 The `start` script composes `build` then `preview` (`$APP/package.json`), and the `$METRO` lefthook pre-commit sequence is `clean` → `peer:check` → `ci` (`$METRO/lefthook.yml`).
 
-The package's Vitest configuration is in `apps/one/vite.config.ts`. Coverage includes `src/app.tsx`, `src/app/**/*.ts`, `src/app/**/*.tsx`, `src/providers/**/*.ts`, and `src/providers/**/*.tsx`; it excludes test files, `src/test/**`, and `src/**/types.ts`, and `src/index.tsx` sits outside `include`. No numeric threshold is declared.
+The package's Vitest configuration is in `apps/one/vite.config.ts`. Coverage includes `src/**/*.ts` and `src/**/*.tsx`; it excludes test files, `src/test/**`, `src/**/types.ts`, and `src/index.ts`, with numeric thresholds (lines/functions/statements ≥ 90, branches ≥ 70).
 
 Verification is `npm run ci` in `apps/one` and at the repository root.
