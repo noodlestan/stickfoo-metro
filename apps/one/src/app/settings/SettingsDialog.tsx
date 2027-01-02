@@ -2,7 +2,8 @@ import type { ModalContext } from '@no-comply/solid-contexts';
 import { Button, Display, Flex, ModalDialog } from '@no-comply/standard-ui';
 import { type Component, Show } from 'solid-js';
 
-import { SettingsForm } from './SettingsForm';
+import { MeasureGroup } from '../edit-ui/MeasureGroup';
+
 import { deferDetachedDialogShow } from './deferDetachedDialogShow';
 import type { SettingsDialogProps } from './types';
 
@@ -23,7 +24,7 @@ export const SettingsDialog: Component<SettingsDialogProps> = props => {
 						<Display level={2} {...childrenProps.dialog.$label}>
 							Settings
 						</Display>
-						<SettingsForm />
+						<MeasureGroup />
 						<Button variant="secondary" onPress={() => handleDiscard(childrenProps.dialog.context)}>
 							Close
 						</Button>

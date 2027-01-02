@@ -60,13 +60,13 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `apps/one/src/app/settings/SettingsDialog.tsx`
 
-**Relationships:** Receives visibility and close-handler props from `VisualizationScreen`. It renders `SettingsForm` inside the modal and passes `props.onClose` as the modal's `onClose` so parent state stays in sync for ESC and backdrop dismissals, which bypass the discard path. It uses `deferDetachedDialogShow` as a temporary workaround for the installed Standard UI dialog behavior; the helper is pending an upstream fix.
+**Relationships:** Receives visibility and close-handler props from `VisualizationScreen`. It renders `MeasureGroup` inside the modal and passes `props.onClose` as the modal's `onClose` so parent state stays in sync for ESC and backdrop dismissals, which bypass the discard path. It uses `deferDetachedDialogShow` as a temporary workaround for the installed Standard UI dialog behavior; the helper is pending an upstream fix.
 
-## SettingsForm
+## MeasureGroup
 
 **Responsibility:** Edit tempo and the configured time signature, applying tempo live and signature immediately when stopped or at the next loop while playing.
 
-**Location:** `apps/one/src/app/settings/SettingsForm.tsx`
+**Location:** `apps/one/src/app/edit-ui/MeasureGroup.tsx`
 
 **Relationships:** Tempo is bound to `tempoService.bpm()` (30–260 BPM) and writes through `tempoService.setBpm`. Numerator (1–12) and beat-unit (2, 4, 8, 16) edits read the configured signature via `Song` `getPartSignature` and write it via `songService.updatePartSignature` for the default song part, then call `Transport.syncSoundingSignature()`; stopped sounding sync happens through that operation, so there is no direct sounding-store write and no `SongParts` read in the form. While playing, the sounding signature syncs at the next loop. See the [musical service layer design](musical-service-layer.md) for the configured-versus-sounding boundary.
 
@@ -116,7 +116,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Song/`
 
-**Relationships:** Depends on `SongPartsService`. `SettingsForm` reads and writes the configured signature through `getPartSignature`/`updatePartSignature` rather than reading `SongParts` directly.
+**Relationships:** Depends on `SongPartsService`. `MeasureGroup` reads and writes the configured signature through `getPartSignature`/`updatePartSignature` rather than reading `SongParts` directly.
 
 ## SignatureService
 
@@ -124,7 +124,7 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 **Location:** `$APP/src/app/audio/services/Signature/`
 
-**Relationships:** This is the sounding signature: Transport emits it at sync boundaries (`start()`, `jumpToTime`, measure entry, and `loopStart`) through `onSoundingSignature`, and the provider composition (`$APP/src/providers/AudioServices/private/createAudioServices.ts`) subscribes and writes the store; audio and display read it. `SettingsForm` does not write it. `metronomeService` reads both values — the numerator for its accent patterns and the denominator for its note duration (`${div}n`) — and the denominator drives scheduling through the Timeline's quarter conversion, so it changes beat spacing and loop duration. `VisualizationScreen` derives its beat count from `num()`.
+**Relationships:** This is the sounding signature: Transport emits it at sync boundaries (`start()`, `jumpToTime`, measure entry, and `loopStart`) through `onSoundingSignature`, and the provider composition (`$APP/src/providers/AudioServices/private/createAudioServices.ts`) subscribes and writes the store; audio and display read it. `MeasureGroup` does not write it. `metronomeService` reads both values — the numerator for its accent patterns and the denominator for its note duration (`${div}n`) — and the denominator drives scheduling through the Timeline's quarter conversion, so it changes beat spacing and loop duration. `VisualizationScreen` derives its beat count from `num()`.
 
 ## TransportService
 

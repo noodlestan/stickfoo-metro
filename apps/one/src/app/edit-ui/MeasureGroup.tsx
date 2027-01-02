@@ -12,7 +12,7 @@ function parseNumber(value: string): number | undefined {
 	return value.trim() === '' || !Number.isFinite(parsed) ? undefined : parsed;
 }
 
-export const SettingsForm: Component = () => {
+export const MeasureGroup: Component = () => {
 	const { songService, tempoService, transportService } = useAudioServices();
 
 	function configuredSignature(): FooSignature {

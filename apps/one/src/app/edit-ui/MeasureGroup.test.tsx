@@ -13,7 +13,7 @@ import { DEFAULT_PART_ID } from '../audio/services/SongParts';
 import { MAX_BPM, MIN_BPM } from '../audio/services/Tempo';
 import type { FooSignature } from '../audio/types';
 
-import { SettingsForm } from './SettingsForm';
+import { MeasureGroup } from './MeasureGroup';
 
 vi.mock('tone', async () => {
 	const [toneMocks, transportMocks, samplerMocks] = await Promise.all([
@@ -41,7 +41,7 @@ function CaptureServices(): null {
 
 function audioServices(): AudioServices {
 	if (services === undefined) {
-		throw new Error('Expected SettingsForm tests to render inside AudioServicesProvider.');
+		throw new Error('Expected MeasureGroup tests to render inside AudioServicesProvider.');
 	}
 
 	return services;
@@ -67,7 +67,7 @@ function renderForm(): void {
 			<ContextRootProvider root={root}>
 				<AudioServicesProvider>
 					<CaptureServices />
-					<SettingsForm />
+					<MeasureGroup />
 				</AudioServicesProvider>
 			</ContextRootProvider>
 		),
