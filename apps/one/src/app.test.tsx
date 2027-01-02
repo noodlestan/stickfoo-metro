@@ -52,13 +52,13 @@ it('WHEN App mounts at the default route THEN it renders exactly one heading', a
 	}
 });
 
-it('WHEN App mounts at the default route THEN it renders one Start metronome control', async () => {
+it('WHEN App mounts at the default route THEN it renders one Play control', async () => {
 	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
-		const startButtons = findButtonsByAccessibleName(container, 'Start metronome');
+		const playButtons = findButtonsByAccessibleName(container, 'Play');
 
-		expect(startButtons).toHaveLength(1);
+		expect(playButtons).toHaveLength(1);
 	} finally {
 		dispose();
 	}
@@ -96,24 +96,27 @@ it('WHEN Settings is opened and closed it preserves the Visualization screen', a
 		const headings = findHeadings(container);
 		const buttons = container.querySelectorAll('button');
 		const buttonNames = Array.from(buttons, button => button.textContent?.trim() ?? '');
-		const settingsTriggers = findButtonsByAccessibleName(container, 'Settings');
-		const aboutTriggers = findButtonsByAccessibleName(container, 'About');
 
 		expect(visualizationLandmarks).toHaveLength(1);
 		expect(
 			visualizationLandmarks[0]?.querySelector('section[aria-label="Beat spaces"]'),
 		).not.toBeNull();
-		expect(
-			visualizationLandmarks[0]?.querySelector('section[aria-label="Controls"]'),
-		).not.toBeNull();
+		expect(visualizationLandmarks[0]?.querySelector('section[aria-label="Controls"]')).toBeNull();
 		expect(headings).toHaveLength(1);
 		expect(headings[0]?.textContent).toBe('Metro One');
-		expect(buttonNames).toEqual(['Start metronome', 'Stop metronome', 'About', 'Settings']);
+		expect(buttonNames).toEqual(['Options', 'Play']);
+		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
+
+		findButtonsByAccessibleName(container, 'Options')[0]?.click();
+		await flushAsync();
+
+		const settingsTriggers = findButtonsByAccessibleName(container, 'Settings');
+		const aboutTriggers = findButtonsByAccessibleName(container, 'About');
+
 		expect(settingsTriggers).toHaveLength(1);
 		expect(aboutTriggers).toHaveLength(1);
 		expect(settingsTriggers[0]?.getAttribute('aria-haspopup')).toBe('dialog');
 		expect(settingsTriggers[0]?.getAttribute('aria-expanded')).toBe('false');
-		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
 
 		settingsTriggers[0]?.focus();
 		settingsTriggers[0]?.click();
@@ -160,6 +163,9 @@ it('WHEN About is selected it renders at /about and returns to Visualization at 
 	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
+		findButtonsByAccessibleName(container, 'Options')[0]?.click();
+		await flushAsync();
+
 		const aboutButtons = findButtonsByAccessibleName(container, 'About');
 
 		expect(window.location.pathname).toBe('/');

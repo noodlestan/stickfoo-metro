@@ -5,7 +5,6 @@ import styles from './Flash.module.scss';
 
 export type FlashProps = {
 	beatSpaces?: JSX.Element;
-	controls?: JSX.Element;
 };
 
 export const Flash: Component<FlashProps> = props => {
@@ -19,9 +18,6 @@ export const Flash: Component<FlashProps> = props => {
 		>
 			<section class={styles['-BeatSpaces']} aria-label="Beat spaces" data-flash-beat-spaces>
 				{props.beatSpaces}
-			</section>
-			<section class={styles['-Controls']} aria-label="Controls" data-flash-controls>
-				{props.controls}
 			</section>
 		</Surface>
 	);

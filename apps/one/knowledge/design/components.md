@@ -24,19 +24,19 @@ defined in the [Tone.js playback architecture ADR](../adr/tonejs.md).
 
 ## VisualizationScreen
 
-**Responsibility:** Render the default `/` screen as the `Flash` stage, derive the displayed beat count and current beat, own the Settings overlay visibility state and start/stop controls, and navigate to About.
+**Responsibility:** Render the default `/` screen as the 100% shell stage around the `Flash` visualisation, derive the displayed beat count and current beat, own shell bar/dialog visibility state, and navigate to About.
 
 **Location:** `apps/one/src/app/screens/VisualizationScreen.tsx`
 
-**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot and the controls fragment as the `controls` slot of `Flash`. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen), shows `Beat X of Y` and the polite `Playing`/`Stopped` live region, disables Start while playing and Stop while stopped, and shows a `Failed to start metronome.` alert when `metronomeService.start()` rejects. It uses `SettingsTrigger` and `SettingsDialog`, and navigates to `/about`.
+**Relationships:** Passes `BeatSpaces` as the `beatSpaces` slot of `Flash` inside the shell stage. It derives the beat count from the sounding signature (`signatureService.num()`) and the current beat from `metronomeService.currentBeat()` (no `Transport` import in the screen). It renders `OptionsBar` (tempo slider/steppers, Settings dialog trigger, About, Pin) and `PlayPauseOverlay` (Play/Pause toggle reusing the metronome start/stop handlers, the polite `Playing`/`Stopped` live region, `Beat X of Y`, and the `Failed to start metronome.` alert when `metronomeService.start()` rejects), and navigates to `/about`.
 
 ## Flash
 
-**Responsibility:** Provide the full-screen stage layout for the default screen: a beat-spaces section above a controls section.
+**Responsibility:** Provide the full-stage layout for the default screen's visualisation: a single beat-spaces section filling the stage.
 
 **Location:** `apps/one/src/app/flash/Flash.tsx` (styles in `apps/one/src/app/flash/Flash.module.scss`)
 
-**Relationships:** Renders as a `Surface` (`tag="main"`, `aria-label="Visualization"`, `variant="stage"`, stretched to height). It places the `beatSpaces` slot in a section labelled `Beat spaces` and the `controls` slot in a section labelled `Controls`; `VisualizationScreen` supplies both.
+**Relationships:** Renders as a `Surface` (`tag="main"`, `aria-label="Visualization"`, `variant="stage"`, stretched to height). It places the `beatSpaces` slot in a section labelled `Beat spaces`; `VisualizationScreen` supplies it.
 
 ## BeatSpaces
 

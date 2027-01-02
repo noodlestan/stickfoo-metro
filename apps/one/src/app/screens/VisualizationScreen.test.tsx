@@ -62,13 +62,8 @@ function findButton(label: string): HTMLButtonElement {
 }
 
 function findSettingsTrigger(container: HTMLElement): HTMLButtonElement {
-	const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
-
-	if (trigger === null) {
-		throw new Error('Expected the Settings trigger to be rendered.');
-	}
-
-	return trigger;
+	findButton('Options').click();
+	return findButtonByAccessibleName(container, 'Settings');
 }
 
 function findSettingsDialog(container: HTMLElement): HTMLDialogElement {
@@ -105,7 +100,7 @@ function loadMetronomeSamples(): ToneSamplerDouble {
 }
 
 async function startMetronome(): Promise<void> {
-	findButton('Start metronome').click();
+	findButton('Play').click();
 	await vi.waitFor(() => {
 		expect(document.body.textContent).toContain('Playing');
 	});
@@ -120,7 +115,7 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 
-		findButton('Start metronome').click();
+		findButton('Play').click();
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Failed to start metronome.');
@@ -133,7 +128,7 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 	}
 });
 
-it('WHEN Start is pressed it plays the expected samples and advances the visible beat', async () => {
+it('WHEN Play is pressed it plays the expected samples and advances the visible beat', async () => {
 	const { dispose } = await renderApplication();
 	const sampler = findSamplerBySource('/audio/metronome/click.wav');
 
@@ -145,14 +140,16 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 
 	try {
 		await startMetronome();
-		const startButton = findButton('Start metronome');
+		const pauseButton = findButton('Pause');
 
 		expect(transportBpmMock.value).toBe(100);
 		expect(countRepeats('4n')).toBe(1);
-		expect(startButton.getAttribute('aria-disabled')).toBe('true');
 
-		startButton.click();
+		pauseButton.click();
 		await flushAsync();
+		expect(document.body.textContent).toContain('Stopped');
+
+		await startMetronome();
 		expect(countRepeats('4n')).toBe(1);
 
 		tickAt('100:0:0', 1.25, 'last');
@@ -175,7 +172,7 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 	}
 });
 
-it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, one controls region, and no visualisation-mode selector', async () => {
+it('WHEN the default route mounts it renders one Visualization landmark with one beat-space region, no controls region, and no visualisation selector', async () => {
 	const { dispose } = await renderApplication();
 
 	try {
@@ -183,7 +180,7 @@ it('WHEN the default route mounts it renders one Visualization landmark with one
 
 		expect(visualizationScreens).toHaveLength(1);
 		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-beat-spaces]')).toHaveLength(1);
-		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-controls]')).toHaveLength(1);
+		expect(visualizationScreens[0]?.querySelectorAll('[data-flash-controls]')).toHaveLength(0);
 		expect(visualizationScreens[0]?.querySelector('select')).toBeNull();
 		expect(visualizationScreens[0]?.querySelector('[data-visualization-mode]')).toBeNull();
 	} finally {
@@ -228,7 +225,7 @@ it('WHEN scheduled callbacks fire the flash spaces advance through the beats', a
 	}
 });
 
-it('WHEN Stop is pressed it halts playback and resets the visible beat to one', async () => {
+it('WHEN Pause is pressed it halts playback and resets the visible beat to one', async () => {
 	const { container, dispose } = await renderApplication();
 
 	loadMetronomeSamples();
@@ -241,7 +238,7 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 		await flushAsync();
 		expect(document.body.textContent).toContain('Beat 2 of 4');
 
-		findButton('Stop metronome').click();
+		findButton('Pause').click();
 		await flushAsync();
 
 		expect(document.body.textContent).toContain('Beat 1 of 4');
@@ -277,7 +274,7 @@ it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash
 			'is-upcoming',
 		]);
 
-		findButton('Stop metronome').click();
+		findButton('Pause').click();
 		await flushAsync();
 
 		expect(beatStates(container)).toEqual([
