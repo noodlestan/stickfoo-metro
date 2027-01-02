@@ -34,7 +34,7 @@ A row/set of LED-like beat indicators: lit/unlit per beat. `$APP/src/app/visuali
 - unlit `#3a3a3a`
 - show loop count off
 
-Accent/muted styling and per-step/Pattern granularity remain absent/future.
+Accent/muted styling and per-step visualisation granularity remain absent/future (Pattern playback itself is sub-step; visualisations render the beat stream in both modes).
 
 ## Classic (absent)
 
