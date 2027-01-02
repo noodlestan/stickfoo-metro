@@ -254,7 +254,7 @@ it('WHEN Pause is pressed it halts playback and resets the visible beat to one',
 	}
 });
 
-it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash spaces advance again', async () => {
+it('WHEN playback restarts after Pause the same 4n repeat is reused and the flash spaces advance again', async () => {
 	const { container, dispose } = await renderApplication();
 
 	loadMetronomeSamples();

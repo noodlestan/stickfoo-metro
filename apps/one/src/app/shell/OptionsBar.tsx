@@ -23,8 +23,15 @@ function parseNumber(value: string): number | undefined {
 
 export const OptionsBar: Component<OptionsBarProps> = props => {
 	const { tempoService } = useAudioServices();
+	let barElement: HTMLDivElement | undefined;
 
 	function handleMouseLeave(): void {
+		if (props.isSettingsOpen) {
+			return;
+		}
+		if (barElement?.contains(document.activeElement)) {
+			return;
+		}
 		if (!props.isPinned && props.isOpen) {
 			props.onToggleOpen();
 		}
@@ -51,7 +58,15 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 				Options
 			</Button>
 			<Show when={props.isOpen}>
-				<div class={styles.Bar} data-options-bar role="region" aria-label="Options bar">
+				<div
+					ref={element => {
+						barElement = element;
+					}}
+					class={styles.Bar}
+					data-options-bar
+					role="region"
+					aria-label="Options bar"
+				>
 					<Flex gap="s" align="center">
 						<Button aria-label="Decrease tempo" onPress={handleDecreaseTempo}>
 							−
