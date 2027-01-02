@@ -12,11 +12,13 @@ export type OptionsBarProps = {
 	isPinned: boolean;
 	isEditing: boolean;
 	isDrawerOpen: boolean;
+	isAppSettingsOpen: boolean;
 	visualisation: VisualisationId;
 	onToggleOpen: () => void;
 	onTogglePin: () => void;
 	onToggleEditing: () => void;
 	onToggleDrawer: () => void;
+	onToggleAppSettings: () => void;
 	onAboutPress: () => void;
 	onVisualisationChange: (visualisation: VisualisationId) => void;
 };
@@ -132,6 +134,9 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 							Visualisation options
 						</Button>
 					</Show>
+					<Button aria-expanded={props.isAppSettingsOpen} onPress={props.onToggleAppSettings}>
+						Settings
+					</Button>
 					<Button onPress={props.onAboutPress}>About</Button>
 					<Button onPress={props.onTogglePin}>{props.isPinned ? 'Unpin' : 'Pin'}</Button>
 				</div>

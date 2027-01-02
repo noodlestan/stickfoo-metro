@@ -1,0 +1,10 @@
+@layer app {
+  .AppSettings {
+    block-size: 100%;
+    inline-size: 100%;
+    overflow-y: auto;
+    padding: 1rem;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { APP_SETTINGS_STORAGE_KEY } from '../../app/shell/appSettings';
 import { findButtonByAccessibleName } from '../../test/helpers/browser/findButtonByAccessibleName';
 import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
 import { flushAsync } from '../../test/helpers/browser/flushAsync';
@@ -43,6 +44,7 @@ beforeEach(() => {
 	// cleared per test (the mock's clear is a no-op spy; scheduledRepeats is
 	// module-level).
 	resetTransportMock();
+	window.localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
 });
 
 function beatStates(container: HTMLElement): (string | null)[] {
@@ -701,6 +703,58 @@ it('WHEN the options bar hides while the drawer is open THEN focus stays in the 
 
 		expect(container.querySelector('[data-viz-drawer]')).toBeNull();
 		expect(document.activeElement).toBe(findButton('Options'));
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN a stored LEDs default exists THEN the app starts on LEDs', async () => {
+	window.localStorage.setItem(
+		APP_SETTINGS_STORAGE_KEY,
+		JSON.stringify({ defaultVisualisation: 'leds' }),
+	);
+	const { container, dispose } = await renderApplication();
+
+	try {
+		expect(
+			container.querySelector('[data-shell-stage]')?.getAttribute('data-visualisation-mode'),
+		).toBe('leds');
+		expect(container.querySelectorAll('[data-leds] li')).toHaveLength(4);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN the default visualisation is changed in App Settings THEN it applies now, persists, and the panel has no play options', async () => {
+	const { container, dispose } = await renderApplication();
+
+	try {
+		findButton('Options').click();
+		await flushAsync();
+		findButton('Settings').click();
+		await flushAsync();
+
+		const panel = container.querySelector('[data-app-settings]') as HTMLElement;
+
+		expect(panel).not.toBeNull();
+		expect(panel.textContent).not.toContain('Tempo (BPM)');
+		expect(panel.textContent).not.toContain('Beats per measure');
+		expect(panel.textContent).not.toContain('Beat unit');
+
+		setSelectValue(findLabelledControl<HTMLSelectElement>(panel, 'Default visualisation'), 'leds');
+		await flushAsync();
+
+		expect(window.localStorage.getItem(APP_SETTINGS_STORAGE_KEY)).toBe(
+			'{"defaultVisualisation":"leds"}',
+		);
+
+		findButtonByAccessibleName(panel, 'Close').click();
+		await flushAsync();
+
+		expect(container.querySelector('[data-app-settings]')).toBeNull();
+		expect(
+			container.querySelector('[data-shell-stage]')?.getAttribute('data-visualisation-mode'),
+		).toBe('leds');
 	} finally {
 		dispose();
 	}

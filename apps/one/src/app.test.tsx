@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 
+import { APP_SETTINGS_STORAGE_KEY } from './app/shell/appSettings';
 import { findButtonsByAccessibleName } from './test/helpers/browser/findButtonByAccessibleName';
 import { flushAsync } from './test/helpers/browser/flushAsync';
 import { renderApplication } from './test/helpers/browser/renderApplication';
@@ -160,6 +161,28 @@ it('WHEN About is selected it renders at /about and returns to Visualization at 
 		expect(visualizationHeadings).toHaveLength(1);
 		expect(visualizationHeadings[0]?.textContent).toBe('Metro One');
 	} finally {
+		dispose();
+	}
+});
+
+it('WHEN App Settings is opened THEN only the default visualisation preference renders', async () => {
+	window.localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
+	const { container, dispose } = await renderApplication({ flush: false });
+
+	try {
+		findButtonsByAccessibleName(container, 'Options')[0]?.click();
+		await flushAsync();
+		findButtonsByAccessibleName(container, 'Settings')[0]?.click();
+		await flushAsync();
+
+		const panel = container.querySelector('[data-app-settings]');
+
+		expect(panel).not.toBeNull();
+		expect(panel?.textContent).toContain('Default visualisation');
+		expect(panel?.textContent).not.toContain('Tempo (BPM)');
+		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(0);
+	} finally {
+		window.localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
 		dispose();
 	}
 });

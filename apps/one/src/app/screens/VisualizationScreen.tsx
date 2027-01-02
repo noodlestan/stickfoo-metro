@@ -6,12 +6,14 @@ import { EditUI } from '../edit-ui/EditUI';
 import { BeatSpaces, Flash } from '../flash';
 import { DEFAULT_FLASH_BEAT_OPTIONS, type FlashBeatOptions } from '../flash/BeatSpaces';
 import {
+	AppSettings,
 	FlashOptions,
 	LedOptionsView,
 	OptionsBar,
 	PlayPauseOverlay,
 	VisualisationOptionsDrawer,
 } from '../shell';
+import { loadAppSettings, saveAppSettings } from '../shell/appSettings';
 import type { VisualisationId } from '../shell/types';
 import { DEFAULT_LED_OPTIONS, type LedOptions, LedSpaces } from '../visualisations/leds/LedSpaces';
 
@@ -22,7 +24,14 @@ export const VisualizationScreen: Component = () => {
 	const [isEditing, setEditing] = createSignal(false);
 	const [isOptionsOpen, setOptionsOpen] = createSignal(false);
 	const [isOptionsPinned, setOptionsPinned] = createSignal(false);
-	const [visualisation, setVisualisation] = createSignal<VisualisationId>('flash');
+	const initialSettings = loadAppSettings();
+	const [visualisation, setVisualisation] = createSignal<VisualisationId>(
+		initialSettings.defaultVisualisation,
+	);
+	const [defaultVisualisation, setDefaultVisualisation] = createSignal<VisualisationId>(
+		initialSettings.defaultVisualisation,
+	);
+	const [isAppSettingsOpen, setAppSettingsOpen] = createSignal(false);
 	const [flashOptions, setFlashOptions] = createSignal<FlashBeatOptions>(
 		DEFAULT_FLASH_BEAT_OPTIONS,
 	);
@@ -80,6 +89,20 @@ export const VisualizationScreen: Component = () => {
 		setOptionsPinned(pinned => !pinned);
 	}
 
+	function handleToggleAppSettings(): void {
+		setAppSettingsOpen(open => !open);
+	}
+
+	function handleCloseAppSettings(): void {
+		setAppSettingsOpen(false);
+	}
+
+	function handleDefaultVisualisationChange(next: VisualisationId): void {
+		setDefaultVisualisation(next);
+		setVisualisation(next);
+		saveAppSettings({ defaultVisualisation: next });
+	}
+
 	const beatsPerMeasure = (): number => signatureService.num();
 
 	return (
@@ -94,61 +117,74 @@ export const VisualizationScreen: Component = () => {
 		>
 			<h1 class={styles.VisuallyHidden}>Metro One</h1>
 			<Show
-				when={!isEditing()}
+				when={!isAppSettingsOpen()}
 				fallback={
-					<section
-						ref={element => {
-							editStageElement = element;
-						}}
-						class={styles.EditStage}
-						aria-label="Edit"
-						data-edit-stage
-						tabindex="-1"
-					>
-						<EditUI />
-					</section>
+					<AppSettings
+						defaultVisualisation={defaultVisualisation()}
+						onDefaultVisualisationChange={handleDefaultVisualisationChange}
+						onClose={handleCloseAppSettings}
+					/>
 				}
 			>
-				<Flash
-					beatSpaces={
-						<Show
-							when={visualisation() === 'leds'}
-							fallback={
-								<BeatSpaces
+				<Show
+					when={!isEditing()}
+					fallback={
+						<section
+							ref={element => {
+								editStageElement = element;
+							}}
+							class={styles.EditStage}
+							aria-label="Edit"
+							data-edit-stage
+							tabindex="-1"
+						>
+							<EditUI />
+						</section>
+					}
+				>
+					<Flash
+						beatSpaces={
+							<Show
+								when={visualisation() === 'leds'}
+								fallback={
+									<BeatSpaces
+										beatsPerMeasure={beatsPerMeasure()}
+										currentBeat={metronomeService.currentBeat()}
+										options={flashOptions()}
+									/>
+								}
+							>
+								<LedSpaces
 									beatsPerMeasure={beatsPerMeasure()}
 									currentBeat={metronomeService.currentBeat()}
-									options={flashOptions()}
+									loopCount={transportService.loopCount()}
+									options={ledOptions()}
 								/>
-							}
+							</Show>
+						}
+					/>
+					<VisualisationOptionsDrawer isOpen={isDrawerOpen()} onClose={handleCloseDrawer}>
+						<Show
+							when={visualisation() === 'leds'}
+							fallback={<FlashOptions options={flashOptions()} onChange={setFlashOptions} />}
 						>
-							<LedSpaces
-								beatsPerMeasure={beatsPerMeasure()}
-								currentBeat={metronomeService.currentBeat()}
-								loopCount={transportService.loopCount()}
-								options={ledOptions()}
-							/>
+							<LedOptionsView options={ledOptions()} onChange={setLedOptions} />
 						</Show>
-					}
-				/>
-				<VisualisationOptionsDrawer isOpen={isDrawerOpen()} onClose={handleCloseDrawer}>
-					<Show
-						when={visualisation() === 'leds'}
-						fallback={<FlashOptions options={flashOptions()} onChange={setFlashOptions} />}
-					>
-						<LedOptionsView options={ledOptions()} onChange={setLedOptions} />
-					</Show>
-				</VisualisationOptionsDrawer>
+					</VisualisationOptionsDrawer>
+				</Show>
 			</Show>
 			<OptionsBar
 				isOpen={isOptionsOpen()}
 				isPinned={isOptionsPinned()}
 				isEditing={isEditing()}
 				isDrawerOpen={isDrawerOpen()}
+				isAppSettingsOpen={isAppSettingsOpen()}
 				visualisation={visualisation()}
 				onToggleOpen={handleToggleOptions}
 				onTogglePin={handleTogglePin}
 				onToggleEditing={handleToggleEditing}
 				onToggleDrawer={handleToggleDrawer}
+				onToggleAppSettings={handleToggleAppSettings}
 				onAboutPress={handleOpenAboutPress}
 				onVisualisationChange={setVisualisation}
 			/>
