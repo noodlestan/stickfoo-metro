@@ -53,6 +53,26 @@ it('WHEN a control inside the options bar holds focus THEN pointer leaving the w
 	}
 });
 
+it('WHEN focus rests on the Edit toggle without activating it THEN pointer leaving keeps the bar and focus', async () => {
+	const { container, dispose } = await renderApplication();
+	try {
+		findButtonsByAccessibleName(container, 'Options')[0]?.click();
+		await flushAsync();
+
+		const editButton = findButtonsByAccessibleName(container, 'Edit')[0];
+		expect(editButton).toBeDefined();
+		editButton?.focus();
+		expect(document.activeElement).toBe(editButton);
+
+		dispatchMouseLeave(container);
+
+		expect(container.querySelector('[data-options-bar]')).not.toBeNull();
+		expect(document.activeElement).toBe(editButton);
+	} finally {
+		dispose();
+	}
+});
+
 it('WHEN the bar is unpinned and unfocused THEN pointer leaving the options wrapper hides it', async () => {
 	const { container, dispose } = await renderApplication();
 

@@ -68,6 +68,10 @@ async function openEditUI(): Promise<void> {
 }
 
 async function closeEditUI(): Promise<void> {
+	if (document.querySelector('[data-options-bar]') === null) {
+		findButton('Options').click();
+		await flushAsync();
+	}
 	findButton('Visualisation').click();
 	await flushAsync();
 }
@@ -495,6 +499,54 @@ it('WHEN Edit is opened while stopped THEN Measure editing reaches the services 
 		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(3);
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 		expect(container.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN Edit is active and an EditUI control holds focus THEN pointer leaving the bar keeps focus and the edit stage', async () => {
+	const { container, dispose } = await renderApplication();
+	try {
+		await openEditUI();
+
+		const tempoInput = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+		tempoInput.focus();
+		expect(document.activeElement).toBe(tempoInput);
+
+		const wrapper = container.querySelector<HTMLElement>('[data-shell-options]');
+		expect(wrapper).not.toBeNull();
+		wrapper?.dispatchEvent(new MouseEvent('mouseleave'));
+
+		await flushAsync();
+
+		expect(container.querySelector('[data-edit-ui]')).not.toBeNull();
+		expect(document.activeElement).toBe(tempoInput);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN Edit is opened then pointer leaves the bar THEN the bar closes and focus rests in the edit stage', async () => {
+	const { container, dispose } = await renderApplication();
+	try {
+		findButton('Options').click();
+		await flushAsync();
+		findButton('Edit').click();
+		await flushAsync();
+
+		expect(container.querySelector('[data-edit-ui]')).not.toBeNull();
+
+		const editStage = container.querySelector<HTMLElement>('[data-edit-stage]');
+		expect(editStage).not.toBeNull();
+		expect(document.activeElement).toBe(editStage);
+
+		const wrapper = container.querySelector<HTMLElement>('[data-shell-options]');
+		wrapper?.dispatchEvent(new MouseEvent('mouseleave'));
+		await flushAsync();
+
+		expect(container.querySelector('[data-options-bar]')).toBeNull();
+		expect(container.querySelector('[data-edit-ui]')).not.toBeNull();
+		expect(document.activeElement).toBe(editStage);
 	} finally {
 		dispose();
 	}

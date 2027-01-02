@@ -92,9 +92,12 @@ it('WHEN Edit is opened and closed it preserves the shell and the Visualization 
 	const { container, dispose } = await renderApplication({ flush: false });
 
 	try {
-		expect(container.querySelectorAll('button').length).toBeGreaterThan(0);
-		expect(findButtonsByAccessibleName(container, 'Options')).toHaveLength(1);
-		expect(findButtonsByAccessibleName(container, 'Play')).toHaveLength(1);
+		const buttonNames = Array.from(
+			container.querySelectorAll('button'),
+			button => button.textContent?.trim() ?? '',
+		);
+
+		expect(buttonNames).toEqual(['Options', 'Play']);
 
 		findButtonsByAccessibleName(container, 'Options')[0]?.click();
 		await flushAsync();
@@ -107,6 +110,9 @@ it('WHEN Edit is opened and closed it preserves the shell and the Visualization 
 		expect(container.querySelector('[data-edit-ui]')).not.toBeNull();
 		expect(container.querySelectorAll('dialog[aria-labelledby]')).toHaveLength(0);
 		expect(findLandmarksByAccessibleName(container, 'Visualization')).toHaveLength(0);
+
+		findButtonsByAccessibleName(container, 'Options')[0]?.click();
+		await flushAsync();
 
 		findButtonsByAccessibleName(container, 'Visualisation')[0]?.click();
 		await flushAsync();

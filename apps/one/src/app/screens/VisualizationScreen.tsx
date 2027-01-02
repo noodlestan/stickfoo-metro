@@ -1,5 +1,5 @@
 import { useNavigate } from '@solidjs/router';
-import { type Component, Show, createSignal } from 'solid-js';
+import { type Component, Show, createEffect, createSignal } from 'solid-js';
 
 import { useAudioServices } from '../../providers/AudioServices';
 import { EditUI } from '../edit-ui/EditUI';
@@ -18,8 +18,22 @@ export const VisualizationScreen: Component = () => {
 	const [visualisation, setVisualisation] = createSignal<VisualisationId>('flash');
 	const navigate = useNavigate();
 
+	let editStageElement: HTMLElement | undefined;
+
+	createEffect(() => {
+		if (isEditing() && editStageElement) {
+			editStageElement.focus();
+		}
+	});
+
 	function handleToggleEditing(): void {
-		setEditing(editing => !editing);
+		setEditing(editing => {
+			const next = !editing;
+			if (next) {
+				setOptionsOpen(false);
+			}
+			return next;
+		});
 	}
 
 	function handleOpenAboutPress(): void {
@@ -42,7 +56,15 @@ export const VisualizationScreen: Component = () => {
 			<Show
 				when={!isEditing()}
 				fallback={
-					<section class={styles.EditStage} aria-label="Edit" data-edit-stage>
+					<section
+						ref={element => {
+							editStageElement = element;
+						}}
+						class={styles.EditStage}
+						aria-label="Edit"
+						data-edit-stage
+						tabindex="-1"
+					>
 						<EditUI />
 					</section>
 				}
