@@ -1,0 +1,38 @@
+@layer app {
+  .PatternGridEditor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+    overflow-x: auto;
+  }
+
+  .Lane {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .LaneLabel {
+    flex: 0 0 4rem;
+  }
+
+  .Steps {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .Cell {
+    inline-size: 2rem;
+    block-size: 2rem;
+    min-inline-size: 2rem;
+    padding: 0;
+    border: 1px solid CanvasText;
+    border-radius: 0.25rem;
+    background-color: Canvas;
+  }
+
+  .Cell[aria-pressed='true'] {
+    background-color: CanvasText;
+  }
+}

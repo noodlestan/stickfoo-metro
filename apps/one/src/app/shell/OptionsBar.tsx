@@ -34,7 +34,7 @@ function parseNumber(value: string): number | undefined {
 }
 
 export const OptionsBar: Component<OptionsBarProps> = props => {
-	const { tempoService } = useAudioServices();
+	const { tempoService, modeService } = useAudioServices();
 	let barElement: HTMLDivElement | undefined;
 
 	const hasVisualisationOptions = (): boolean => VISUALISATION_HAS_OPTIONS[props.visualisation];
@@ -52,6 +52,12 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 		const bpm = parseNumber(value);
 		if (bpm !== undefined) {
 			tempoService.setBpm(bpm);
+		}
+	}
+
+	function handleModeChange(value: string): void {
+		if (value === 'metro' || value === 'pattern') {
+			modeService.setMode(value);
 		}
 	}
 
@@ -105,6 +111,19 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 						</Button>
 						<span>{tempoService.bpm()} BPM</span>
 					</Flex>
+					<Field label="Mode">
+						{({ field }) => (
+							<Select
+								id={field.$input.id}
+								value={modeService.mode()}
+								onValueChange={handleModeChange}
+							>
+								<For each={['metro', 'pattern'] as const}>
+									{mode => <option value={mode}>{mode === 'metro' ? 'Metro' : 'Pattern'}</option>}
+								</For>
+							</Select>
+						)}
+					</Field>
 					<Field label="Visualisation">
 						{({ field }) => (
 							<Select

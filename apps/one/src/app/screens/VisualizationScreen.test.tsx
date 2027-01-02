@@ -80,6 +80,15 @@ async function closeEditUI(): Promise<void> {
 	await flushAsync();
 }
 
+async function selectMode(mode: 'metro' | 'pattern'): Promise<void> {
+	if (document.querySelector('[data-options-bar]') === null) {
+		findButton('Options').click();
+		await flushAsync();
+	}
+	setSelectValue(findLabelledControl<HTMLSelectElement>(document, 'Mode'), mode);
+	await flushAsync();
+}
+
 function countRepeats(interval: string): number {
 	return scheduledRepeats.filter(candidate => candidate.interval === interval).length;
 }
@@ -756,6 +765,134 @@ it('WHEN the default visualisation is changed in App Settings THEN it applies no
 		expect(
 			container.querySelector('[data-shell-stage]')?.getAttribute('data-visualisation-mode'),
 		).toBe('leds');
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN Pattern mode is selected THEN the grid toggles cells and Pattern playback sounds on step without restarting transport', async () => {
+	const { container, dispose } = await renderApplication();
+	const metroSampler = findSamplerBySource('/audio/metronome/click.wav');
+	const patternSampler = findSamplerBySource('/audio/metronome/click.wav', 1);
+
+	metroSampler.options.onload();
+	patternSampler.options.onload();
+
+	try {
+		await selectMode('pattern');
+		findButton('Edit').click();
+		await flushAsync();
+
+		const grid = container.querySelector<HTMLElement>('[data-pattern-grid-editor]');
+
+		expect(grid).not.toBeNull();
+		expect(grid?.querySelectorAll('[data-lane="click"]')).toHaveLength(16);
+		expect(grid?.querySelectorAll('[data-lane="wood"]')).toHaveLength(16);
+
+		findButtonByAccessibleName(grid as HTMLElement, 'Click step 1').click();
+		await flushAsync();
+		findButtonByAccessibleName(grid as HTMLElement, 'Wood step 1').click();
+		await flushAsync();
+		findButtonByAccessibleName(grid as HTMLElement, 'Wood step 4').click();
+		await flushAsync();
+		findButtonByAccessibleName(grid as HTMLElement, 'Click step 6').click();
+		await flushAsync();
+
+		await closeEditUI();
+
+		expect(beatStates(container)).toEqual([
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+			'is-upcoming',
+		]);
+
+		await startMetronome();
+
+		tickAt('100:0:0', 1.25, 'last');
+		await flushAsync();
+
+		expect(document.body.textContent).toContain('Beat 1 of 4');
+		expect(metroSampler.triggerAttackReleaseCalls).toEqual([]);
+		expect(patternSampler.triggerAttackReleaseCalls).toEqual([
+			{ note: 'C1', duration: '4n', scheduledTime: 1.25, velocity: 1 },
+			{ note: 'C2', duration: '4n', scheduledTime: 1.25, velocity: 1 },
+			{ note: 'C2', duration: '4n', scheduledTime: 1.7, velocity: 1 },
+		]);
+		expect(countRepeats('4n')).toBe(1);
+
+		tickAt('101:0:0', 1.85, 'last');
+		await flushAsync();
+
+		expect(document.body.textContent).toContain('Beat 2 of 4');
+		expect(beatStates(container)).toEqual([
+			'is-previous',
+			'is-current',
+			'is-upcoming',
+			'is-upcoming',
+		]);
+		expect(patternSampler.triggerAttackReleaseCalls).toEqual([
+			{ note: 'C1', duration: '4n', scheduledTime: 1.25, velocity: 1 },
+			{ note: 'C2', duration: '4n', scheduledTime: 1.25, velocity: 1 },
+			{ note: 'C2', duration: '4n', scheduledTime: 1.7, velocity: 1 },
+			{ note: 'C1', duration: '4n', scheduledTime: 2, velocity: 1 },
+		]);
+		expect(metroSampler.triggerAttackReleaseCalls).toEqual([]);
+		expect(countRepeats('4n')).toBe(1);
+
+		transportMock.position = '101:0:2';
+		await selectMode('metro');
+		tickAt('102:0:0', 2.1, 'last');
+		await flushAsync();
+
+		expect(metroSampler.triggerAttackReleaseCalls).toEqual([
+			{ note: 'C2', duration: '4n', scheduledTime: 2.1, velocity: 1 },
+		]);
+		expect(patternSampler.triggerAttackReleaseCalls).toHaveLength(4);
+		expect(countRepeats('4n')).toBe(1);
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN Pattern mode is active and the signature is edited while stopped THEN the grid re-derives its steps and out-of-range cells are retained', async () => {
+	const { container, dispose } = await renderApplication();
+	const patternSampler = findSamplerBySource('/audio/metronome/click.wav', 1);
+
+	patternSampler.options.onload();
+
+	try {
+		await selectMode('pattern');
+		findButton('Edit').click();
+		await flushAsync();
+
+		const grid = () => container.querySelector<HTMLElement>('[data-pattern-grid-editor]');
+
+		expect(grid()?.querySelectorAll('[data-lane="click"]')).toHaveLength(16);
+
+		findButtonByAccessibleName(grid() as HTMLElement, 'Click step 13').click();
+		await flushAsync();
+		expect(
+			findButtonByAccessibleName(grid() as HTMLElement, 'Click step 13').getAttribute(
+				'aria-pressed',
+			),
+		).toBe('true');
+
+		setInputValue(findLabelledControl<HTMLInputElement>(document, 'Beats per measure'), '3');
+		await flushAsync();
+
+		expect(grid()?.querySelectorAll('[data-lane="click"]')).toHaveLength(12);
+		expect(grid()?.querySelector('[aria-label="Click step 13"]')).toBeNull();
+
+		setInputValue(findLabelledControl<HTMLInputElement>(document, 'Beats per measure'), '4');
+		await flushAsync();
+
+		expect(grid()?.querySelectorAll('[data-lane="click"]')).toHaveLength(16);
+		expect(
+			findButtonByAccessibleName(grid() as HTMLElement, 'Click step 13').getAttribute(
+				'aria-pressed',
+			),
+		).toBe('true');
 	} finally {
 		dispose();
 	}
