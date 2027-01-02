@@ -23,9 +23,17 @@ export function createAudioServices(): AudioServices {
 	const samplerService = createSamplerService();
 	const transportService = createTransportService({
 		timelineService,
-		signatureService,
 		tempoService,
 	});
+
+	// Transport emits the sounding signature at its sync boundaries; the
+	// provider composition is the single owner that writes the store.
+	transportService.onSoundingSignature(signature => {
+		signatureService.setSignature(signature);
+	});
+	// Factory construction rewinds before any listener can subscribe; prime
+	// the initial stopped state through the guarded stopped-edit sync.
+	transportService.syncSoundingSignature();
 
 	transportService.setLoopOn(songService.loop().on);
 

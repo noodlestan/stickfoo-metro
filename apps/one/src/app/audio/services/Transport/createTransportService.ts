@@ -11,7 +11,14 @@ import {
 	nextDivision,
 	toToneTime,
 } from '../../time/utils';
-import type { FooInterval, FooMeasure, FooTime, TimelineTrack, TransportLoop } from '../../types';
+import type {
+	FooInterval,
+	FooMeasure,
+	FooSignature,
+	FooTime,
+	TimelineTrack,
+	TransportLoop,
+} from '../../types';
 
 import {
 	TRANSPORT_MAX_FIRES_PER_TICK,
@@ -19,6 +26,7 @@ import {
 	TRANSPORT_START,
 } from './constants';
 import type {
+	SoundingSignatureListener,
 	TransportFunction,
 	TransportSchedule,
 	TransportService,
@@ -28,7 +36,7 @@ import type {
 export function createTransportService(
 	dependencies: TransportServiceDependencies,
 ): TransportService {
-	const { timelineService, signatureService, tempoService } = dependencies;
+	const { timelineService, tempoService } = dependencies;
 	const transport = getTransport();
 
 	// Position/loop strings below are in cumulative quarters, so the
@@ -47,8 +55,24 @@ export function createTransportService(
 	const schedules: TransportSchedule[] = [];
 	let counter = 0;
 
+	const soundingSignatureListeners = new Set<SoundingSignatureListener>();
+
 	let soundingTimeline: TimelineTrack = timelineService.createTimelineTrack();
 	let lastSyncedMeasureIndex: number | undefined;
+
+	function notifySoundingSignature(signature: FooSignature): void {
+		for (const listener of soundingSignatureListeners) {
+			listener(signature);
+		}
+	}
+
+	function onSoundingSignature(listener: SoundingSignatureListener): () => void {
+		soundingSignatureListeners.add(listener);
+
+		return () => {
+			soundingSignatureListeners.delete(listener);
+		};
+	}
 
 	function syncSignature(measure: FooMeasure): void {
 		if (measure.index === lastSyncedMeasureIndex) {
@@ -56,7 +80,7 @@ export function createTransportService(
 		}
 
 		lastSyncedMeasureIndex = measure.index;
-		signatureService.setSignature(measure.signature);
+		notifySoundingSignature(measure.signature);
 	}
 
 	function syncSoundingSignature(): void {
@@ -110,7 +134,7 @@ export function createTransportService(
 
 		transport.position = toToneTime(soundingTimeline, target);
 		setTime(target);
-		signatureService.setSignature(measure.signature);
+		notifySoundingSignature(measure.signature);
 		lastSyncedMeasureIndex = measure.index;
 		resetSchedules(target);
 	}
@@ -293,7 +317,7 @@ export function createTransportService(
 				: { measure: firstMeasure.index, beat: 0, frame: 0 };
 
 		resetSchedules(loopStartTime);
-		signatureService.setSignature(firstMeasure.signature);
+		notifySoundingSignature(firstMeasure.signature);
 		lastSyncedMeasureIndex = firstMeasure.index;
 
 		// Defer the UI time to the boundary's audio time; the signature above
@@ -353,6 +377,7 @@ export function createTransportService(
 		loopCount,
 		syncSoundingSignature,
 		soundingTimeline: () => soundingTimeline,
+		onSoundingSignature,
 		start,
 		stop,
 		rewind,

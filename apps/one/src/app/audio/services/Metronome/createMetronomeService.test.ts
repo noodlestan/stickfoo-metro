@@ -65,7 +65,6 @@ function makeMetronomeService(options: { bpm?: number } = {}) {
 	const samplerService = createSamplerServiceDouble();
 	const transportService = createTransportService({
 		timelineService: createTimelineServiceDouble(),
-		signatureService,
 		tempoService,
 	});
 	const metronomeService = createMetronomeService({

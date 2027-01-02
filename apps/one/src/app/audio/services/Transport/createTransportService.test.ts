@@ -50,8 +50,11 @@ function makeTransportService(timeline: TimelineTrack = makeDefaultTimelineFixtu
 	const tempoService = createTempoService();
 	const transportService = createTransportService({
 		timelineService: createTimelineServiceDouble(timeline),
-		signatureService,
 		tempoService,
+	});
+
+	transportService.onSoundingSignature(signature => {
+		signatureService.setSignature(signature);
 	});
 
 	return { transportService, signatureService, tempoService };
@@ -81,8 +84,11 @@ function makeSongTransportService(initialSignature: FooSignature) {
 			songService,
 			signatureService: createSignatureService({ songService }),
 		}),
-		signatureService,
 		tempoService,
+	});
+
+	transportService.onSoundingSignature(signature => {
+		signatureService.setSignature(signature);
 	});
 
 	return { transportService, songService, signatureService, tempoService };
@@ -143,7 +149,6 @@ it('WHEN the service is created with a custom tempo it applies that BPM on creat
 
 	createTransportService({
 		timelineService: createTimelineServiceDouble(makeDefaultTimelineFixture()),
-		signatureService: createSignatureService(),
 		tempoService,
 	});
 
@@ -494,7 +499,6 @@ it('WHEN looping wraps twice THEN each boundary tick fires the downbeat exactly 
 it('WHEN looping is enabled for the default 4/4 timeline it computes the loop window from the Timeline', async () => {
 	const transportService = createTransportService({
 		timelineService: makeRealTimelineService({ num: 4, div: 4 }),
-		signatureService: createSignatureService(),
 		tempoService: createTempoService(),
 	});
 
@@ -516,7 +520,6 @@ it('WHEN looping is enabled for the default 4/4 timeline it computes the loop wi
 it('WHEN looping is enabled for a single 4/8 measure it computes a two-quarter loop window', async () => {
 	const transportService = createTransportService({
 		timelineService: makeRealTimelineService({ num: 4, div: 8 }),
-		signatureService: createSignatureService(),
 		tempoService: createTempoService(),
 	});
 
@@ -593,7 +596,6 @@ it('WHEN a signature is edited while stopped THEN Start reapplies the loop windo
 			songService,
 			signatureService: createSignatureService({ songService }),
 		}),
-		signatureService: createSignatureService(),
 		tempoService: createTempoService(),
 	});
 
@@ -733,8 +735,11 @@ it('WHEN start is called from stopped after the timeline signature changes THEN 
 	const signatureService = createSignatureService();
 	const transportService = createTransportService({
 		timelineService,
-		signatureService,
 		tempoService: createTempoService(),
+	});
+
+	transportService.onSoundingSignature(signature => {
+		signatureService.setSignature(signature);
 	});
 
 	expect(signatureService.num()).toBe(4);
@@ -807,6 +812,79 @@ it('WHEN ticks arrive it changes the signature store on entering a measure, rega
 	expect(signatureService.div()).toBe(4);
 });
 
+it('WHEN a listener is registered THEN start emits the first measure signature synchronously', () => {
+	const timeline = makeTimelineFixture([
+		makeMeasureFixture({ signature: { num: 3, div: 4 }, beats: 3 }),
+		makeMeasureFixture({
+			index: 1,
+			startBeat: 103,
+			beats: 3,
+			end: true,
+			signature: { num: 3, div: 4 },
+		}),
+	]);
+	const { transportService } = makeTransportService(timeline);
+	const emitted: FooSignature[] = [];
+
+	transportService.onSoundingSignature(signature => {
+		emitted.push(signature);
+	});
+
+	transportService.start();
+
+	expect(emitted).toEqual([{ num: 3, div: 4 }]);
+});
+
+it('WHEN a tick enters a new measure THEN listeners receive the signature before scheduled steps fire', () => {
+	const timeline = makeTimelineFixture([
+		makeMeasureFixture({ signature: { num: 4, div: 4 } }),
+		makeMeasureFixture({
+			index: 1,
+			startBeat: 104,
+			beats: 3,
+			signature: { num: 3, div: 4 },
+		}),
+		makeMeasureFixture({
+			index: 2,
+			startBeat: 107,
+			beats: 3,
+			end: true,
+			signature: { num: 3, div: 4 },
+		}),
+	]);
+	const { transportService, signatureService } = makeTransportService(timeline);
+	const observed: number[] = [];
+
+	transportMock.position = '104:0:0';
+	transportService.schedule(() => {
+		observed.push(signatureService.num());
+	}, 'beat');
+	transportMock.position = '104:0:0';
+
+	getRepeatCallback('4n')(2);
+
+	expect(observed).toEqual([3]);
+});
+
+it('WHEN a listener is unsubscribed THEN it receives no further signatures while other listeners still do', () => {
+	const { transportService, songService } = makeSongTransportService({ num: 4, div: 4 });
+	const first: FooSignature[] = [];
+	const second: FooSignature[] = [];
+	const unsubscribe = transportService.onSoundingSignature(signature => {
+		first.push(signature);
+	});
+	transportService.onSoundingSignature(signature => {
+		second.push(signature);
+	});
+
+	unsubscribe();
+	songService.updatePartSignature('metro', { num: 3, div: 4 });
+	transportService.syncSoundingSignature();
+
+	expect(first).toEqual([]);
+	expect(second).toEqual([{ num: 3, div: 4 }]);
+});
+
 it('WHEN a schedule is unscheduled it stops firing and unscheduling an unknown id is a no-op', () => {
 	const { transportService } = makeTransportService();
 	const calls: FooTime[] = [];
@@ -848,7 +926,6 @@ it('WHEN the service is disposed it clears both repeats and removes the loopStar
 	const dispose = createRoot(disposeService => {
 		createTransportService({
 			timelineService: createTimelineServiceDouble(makeDefaultTimelineFixture()),
-			signatureService: createSignatureService(),
 			tempoService: createTempoService(),
 		});
 
