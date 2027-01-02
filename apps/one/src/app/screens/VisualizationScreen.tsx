@@ -30,6 +30,7 @@ export const VisualizationScreen: Component = () => {
 	const [isDrawerOpen, setDrawerOpen] = createSignal(false);
 	const navigate = useNavigate();
 
+	let stageElement: HTMLElement | undefined;
 	let editStageElement: HTMLElement | undefined;
 
 	createEffect(() => {
@@ -54,6 +55,17 @@ export const VisualizationScreen: Component = () => {
 
 	function handleCloseDrawer(): void {
 		setDrawerOpen(false);
+		// Restore focus to the drawer toggle while the options bar is mounted;
+		// otherwise fall back to the persistent Options toggle.
+		const visualisationOptionsToggle = stageElement?.querySelector<HTMLButtonElement>(
+			'[data-viz-options-toggle]',
+		);
+		if (visualisationOptionsToggle) {
+			visualisationOptionsToggle.focus();
+			return;
+		}
+		const optionsToggle = stageElement?.querySelector<HTMLButtonElement>('[data-options-toggle]');
+		optionsToggle?.focus();
 	}
 
 	function handleOpenAboutPress(): void {
@@ -72,6 +84,9 @@ export const VisualizationScreen: Component = () => {
 
 	return (
 		<div
+			ref={element => {
+				stageElement = element;
+			}}
 			class={styles.Stage}
 			data-shell-stage
 			data-visualisation-mode={visualisation()}

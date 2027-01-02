@@ -69,7 +69,7 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 
 	return (
 		<div class={styles.Options} data-shell-options onMouseLeave={handleMouseLeave}>
-			<Button aria-expanded={props.isOpen} onPress={props.onToggleOpen}>
+			<Button data-options-toggle aria-expanded={props.isOpen} onPress={props.onToggleOpen}>
 				Options
 			</Button>
 			<Show when={props.isOpen}>
@@ -124,7 +124,11 @@ export const OptionsBar: Component<OptionsBarProps> = props => {
 						{props.isEditing ? 'Visualisation' : 'Edit'}
 					</Button>
 					<Show when={hasVisualisationOptions()}>
-						<Button aria-expanded={props.isDrawerOpen} onPress={props.onToggleDrawer}>
+						<Button
+							data-viz-options-toggle
+							aria-expanded={props.isDrawerOpen}
+							onPress={props.onToggleDrawer}
+						>
 							Visualisation options
 						</Button>
 					</Show>

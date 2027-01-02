@@ -626,6 +626,12 @@ it('WHEN the drawer is opened THEN the viz squeezes, Flash options apply, and sw
 		expect(stage?.getAttribute('data-drawer-open')).toBe('true');
 		expect(drawer).not.toBeNull();
 
+		const closeButton = findButtonByAccessibleName(
+			drawer as HTMLElement,
+			'Close visualisation options',
+		);
+		expect(document.activeElement).toBe(closeButton);
+
 		setInputValue(
 			findLabelledControl<HTMLInputElement>(drawer as HTMLElement, 'Current beat colour'),
 			'#112233',
@@ -654,11 +660,47 @@ it('WHEN the drawer is opened THEN the viz squeezes, Flash options apply, and sw
 				?.style.getPropertyValue('--__led-size'),
 		).toBe('48px');
 
-		findButtonByAccessibleName(drawer as HTMLElement, 'Close visualisation options').click();
+		closeButton.click();
 		await flushAsync();
 
 		expect(container.querySelector('[data-viz-drawer]')).toBeNull();
 		expect(stage?.getAttribute('data-drawer-open')).toBe('false');
+		expect(document.activeElement).toBe(findButton('Visualisation options'));
+	} finally {
+		dispose();
+	}
+});
+
+it('WHEN the options bar hides while the drawer is open THEN focus stays in the drawer and closing restores it to the Options toggle', async () => {
+	const { container, dispose } = await renderApplication();
+
+	try {
+		findButton('Options').click();
+		await flushAsync();
+		findButton('Visualisation options').click();
+		await flushAsync();
+
+		const drawer = container.querySelector('[data-viz-drawer]');
+		const closeButton = findButtonByAccessibleName(
+			drawer as HTMLElement,
+			'Close visualisation options',
+		);
+
+		expect(document.activeElement).toBe(closeButton);
+
+		const wrapper = container.querySelector<HTMLElement>('[data-shell-options]');
+		wrapper?.dispatchEvent(new MouseEvent('mouseleave'));
+		await flushAsync();
+
+		expect(container.querySelector('[data-options-bar]')).toBeNull();
+		expect(container.querySelector('[data-viz-drawer]')).not.toBeNull();
+		expect(document.activeElement).toBe(closeButton);
+
+		closeButton.click();
+		await flushAsync();
+
+		expect(container.querySelector('[data-viz-drawer]')).toBeNull();
+		expect(document.activeElement).toBe(findButton('Options'));
 	} finally {
 		dispose();
 	}
