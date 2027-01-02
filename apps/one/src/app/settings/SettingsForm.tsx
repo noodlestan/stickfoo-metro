@@ -1,11 +1,10 @@
 import { Field, Flex, NumberInput, Select } from '@no-comply/standard-ui';
 import { type Component, For } from 'solid-js';
 
+import { useAudioServices } from '../../providers/AudioServices';
 import { SUPPORTED_SIG_DIVS, SUPPORTED_SIG_NUMS } from '../audio/services/Signature';
-import { songService } from '../audio/services/Song';
 import { DEFAULT_PART_ID } from '../audio/services/SongParts/constants';
-import { MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
-import { transportService } from '../audio/services/Transport';
+import { MAX_BPM, MIN_BPM } from '../audio/services/Tempo';
 import type { FooSignature } from '../audio/types';
 
 function parseNumber(value: string): number | undefined {
@@ -13,30 +12,32 @@ function parseNumber(value: string): number | undefined {
 	return value.trim() === '' || !Number.isFinite(parsed) ? undefined : parsed;
 }
 
-function configuredSignature(): FooSignature {
-	return songService.getPartSignature(DEFAULT_PART_ID);
-}
-
-function updateConfiguredSignature(nextSignature: FooSignature): void {
-	songService.updatePartSignature(DEFAULT_PART_ID, nextSignature);
-	transportService.syncSoundingSignature();
-}
-
-function handleNumChange(value: string): void {
-	const num = parseNumber(value);
-	if (num !== undefined && Number.isInteger(num) && SUPPORTED_SIG_NUMS.includes(num)) {
-		updateConfiguredSignature({ ...configuredSignature(), num });
-	}
-}
-
-function handleDivChange(value: string): void {
-	const div = parseNumber(value);
-	if (div !== undefined && SUPPORTED_SIG_DIVS.includes(div)) {
-		updateConfiguredSignature({ ...configuredSignature(), div });
-	}
-}
-
 export const SettingsForm: Component = () => {
+	const { songService, tempoService, transportService } = useAudioServices();
+
+	function configuredSignature(): FooSignature {
+		return songService.getPartSignature(DEFAULT_PART_ID);
+	}
+
+	function updateConfiguredSignature(nextSignature: FooSignature): void {
+		songService.updatePartSignature(DEFAULT_PART_ID, nextSignature);
+		transportService.syncSoundingSignature();
+	}
+
+	function handleNumChange(value: string): void {
+		const num = parseNumber(value);
+		if (num !== undefined && Number.isInteger(num) && SUPPORTED_SIG_NUMS.includes(num)) {
+			updateConfiguredSignature({ ...configuredSignature(), num });
+		}
+	}
+
+	function handleDivChange(value: string): void {
+		const div = parseNumber(value);
+		if (div !== undefined && SUPPORTED_SIG_DIVS.includes(div)) {
+			updateConfiguredSignature({ ...configuredSignature(), div });
+		}
+	}
+
 	function handleBpmChange(value: string): void {
 		const bpm = parseNumber(value);
 		if (bpm !== undefined) {

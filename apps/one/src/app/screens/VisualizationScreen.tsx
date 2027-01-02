@@ -2,12 +2,12 @@ import { Button, Display } from '@no-comply/standard-ui';
 import { useNavigate } from '@solidjs/router';
 import { type Component, Show, createSignal } from 'solid-js';
 
-import { metronomeService } from '../audio/services/Metronome';
-import { signatureService } from '../audio/services/Signature';
+import { useAudioServices } from '../../providers/AudioServices';
 import { BeatSpaces, Flash } from '../flash';
 import { SettingsDialog, SettingsTrigger } from '../settings';
 
 export const VisualizationScreen: Component = () => {
+	const { metronomeService, signatureService } = useAudioServices();
 	const [isSettingsOpen, setSettingsOpen] = createSignal(false);
 	const [hasStartError, setHasStartError] = createSignal(false);
 	const navigate = useNavigate();

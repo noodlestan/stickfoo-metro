@@ -1,0 +1,52 @@
+import { createCurrentMeasureService } from '../../../app/audio/services/CurrentMeasure';
+import { createMetronomeService } from '../../../app/audio/services/Metronome';
+import { createSamplerService } from '../../../app/audio/services/Sampler';
+import { createSignatureService } from '../../../app/audio/services/Signature';
+import { DEFAULT_SONG, createSongService } from '../../../app/audio/services/Song';
+import { createSongPartsService } from '../../../app/audio/services/SongParts';
+import { createTempoService } from '../../../app/audio/services/Tempo';
+import { createTimelineService } from '../../../app/audio/services/Timeline';
+import { createToneService } from '../../../app/audio/services/Tone';
+import { createTransportService } from '../../../app/audio/services/Transport';
+import type { AudioServices } from '../types';
+
+export function createAudioServices(): AudioServices {
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	songService.setData(DEFAULT_SONG);
+
+	const signatureService = createSignatureService({ songService });
+	const timelineService = createTimelineService({ songService, signatureService });
+	const tempoService = createTempoService();
+	const toneService = createToneService();
+	const samplerService = createSamplerService();
+	const transportService = createTransportService({
+		timelineService,
+		signatureService,
+		tempoService,
+	});
+
+	transportService.setLoopOn(songService.loop().on);
+
+	const metronomeService = createMetronomeService({
+		toneService,
+		signatureService,
+		samplerService,
+		transportService,
+	});
+	const currentMeasureService = createCurrentMeasureService({ transportService });
+
+	return {
+		songPartsService,
+		songService,
+		signatureService,
+		timelineService,
+		tempoService,
+		toneService,
+		samplerService,
+		transportService,
+		metronomeService,
+		currentMeasureService,
+	};
+}

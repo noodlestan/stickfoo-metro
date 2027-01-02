@@ -1,9 +1,3 @@
-import { createRoot } from 'solid-js';
-
-import { songService } from '../Song';
-
-import { createSignatureService } from './createSignatureService';
-
 export { createSignatureService } from './createSignatureService';
 export {
 	DEFAULT_SIG_DIV,
@@ -14,5 +8,3 @@ export {
 	SUPPORTED_SIG_NUMS,
 } from './constants';
 export type { SignatureService, SignatureServiceDependencies, SignatureValue } from './types';
-
-export const signatureService = createRoot(() => createSignatureService({ songService }));

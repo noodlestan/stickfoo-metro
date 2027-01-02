@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import { findButtonByAccessibleName } from '../../test/helpers/browser/findButtonByAccessibleName';
 import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
@@ -13,11 +13,6 @@ import { resetTransportMock } from '../../test/helpers/transport/resetTransportM
 import { scheduledRepeats } from '../../test/helpers/transport/scheduledRepeats';
 import { transportBpmMock } from '../../test/helpers/transport/transportBpmMock';
 import { transportHandlers, transportMock } from '../../test/helpers/transport/transportMock';
-import { metronomeService } from '../audio/services/Metronome';
-import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
-import { songService } from '../audio/services/Song';
-import { DEFAULT_PART_ID } from '../audio/services/SongParts';
-import { DEFAULT_BPM, tempoService } from '../audio/services/Tempo';
 
 const samplerRegistry = vi.hoisted((): { instances: ToneSamplerDouble[] } => ({ instances: [] }));
 const transportStartMock = vi.mocked(transportMock.start);
@@ -43,16 +38,11 @@ vi.mock('tone', async () => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	// The singleton tempo effect applies the default BPM at import; do not
-	// reset the BPM mock here or nothing re-applies it before the Start test.
-	// The singleton's scheduled repeats/handlers likewise stay registered.
-	resetTransportMock({ clearScheduledRepeats: false });
-});
-
-afterEach(() => {
-	metronomeService.stop();
-	songService.updatePartSignature(DEFAULT_PART_ID, { num: 4, div: 4 });
-	signatureService.setSignature({ num: 4, div: 4 });
+	// Each mount composes a fresh provider graph, which re-registers repeats
+	// and handlers and re-applies the default BPM on mount, so repeats must be
+	// cleared per test (the mock's clear is a no-op spy; scheduledRepeats is
+	// module-level).
+	resetTransportMock();
 });
 
 function beatStates(container: HTMLElement): (string | null)[] {
@@ -96,9 +86,10 @@ function countRepeats(interval: string): number {
 }
 
 function findSamplerBySource(source: string) {
-	const sampler = samplerRegistry.instances.find(candidate =>
+	const matches = samplerRegistry.instances.filter(candidate =>
 		Object.values(candidate.sampleMap).includes(source),
 	);
+	const sampler = matches[matches.length - 1];
 	if (sampler === undefined) {
 		throw new Error(`Expected a sampler loaded with ${source}.`);
 	}
@@ -116,7 +107,7 @@ function loadMetronomeSamples(): ToneSamplerDouble {
 async function startMetronome(): Promise<void> {
 	findButton('Start metronome').click();
 	await vi.waitFor(() => {
-		expect(metronomeService.isPlaying()).toBe(true);
+		expect(document.body.textContent).toContain('Playing');
 	});
 	await flushAsync();
 }
@@ -135,7 +126,6 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 		expect(document.body.textContent).toContain('Failed to start metronome.');
 		expect(document.body.textContent).not.toContain('Playing');
 		expect(document.body.textContent).toContain('Stopped');
-		expect(metronomeService.isPlaying()).toBe(false);
 		expect(transportStartMock).not.toHaveBeenCalled();
 		expect(countRepeats('4n')).toBe(1);
 	} finally {
@@ -144,6 +134,7 @@ it('WHEN Tone startup rejects on Start it surfaces a failure and does not claim 
 });
 
 it('WHEN Start is pressed it plays the expected samples and advances the visible beat', async () => {
+	const { dispose } = await renderApplication();
 	const sampler = findSamplerBySource('/audio/metronome/click.wav');
 
 	expect(sampler.sampleMap).toEqual({
@@ -151,8 +142,6 @@ it('WHEN Start is pressed it plays the expected samples and advances the visible
 		C2: '/audio/metronome/wood.mp3',
 	});
 	sampler.options.onload();
-
-	const { dispose } = await renderApplication();
 
 	try {
 		await startMetronome();
@@ -203,9 +192,9 @@ it('WHEN the default route mounts it renders one Visualization landmark with one
 });
 
 it('WHEN scheduled callbacks fire the flash spaces advance through the beats', async () => {
-	loadMetronomeSamples();
-
 	const { container, dispose } = await renderApplication();
+
+	loadMetronomeSamples();
 
 	try {
 		expect(beatStates(container)).toEqual([
@@ -240,9 +229,9 @@ it('WHEN scheduled callbacks fire the flash spaces advance through the beats', a
 });
 
 it('WHEN Stop is pressed it halts playback and resets the visible beat to one', async () => {
-	loadMetronomeSamples();
-
 	const { container, dispose } = await renderApplication();
+
+	loadMetronomeSamples();
 
 	try {
 		await startMetronome();
@@ -255,7 +244,6 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 		findButton('Stop metronome').click();
 		await flushAsync();
 
-		expect(metronomeService.isPlaying()).toBe(false);
 		expect(document.body.textContent).toContain('Beat 1 of 4');
 		expect(document.body.textContent).toContain('Stopped');
 		expect(beatStates(container)).toEqual([
@@ -270,9 +258,9 @@ it('WHEN Stop is pressed it halts playback and resets the visible beat to one', 
 });
 
 it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash spaces advance again', async () => {
-	loadMetronomeSamples();
-
 	const { container, dispose } = await renderApplication();
+
+	loadMetronomeSamples();
 
 	try {
 		await startMetronome();
@@ -292,7 +280,6 @@ it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash
 		findButton('Stop metronome').click();
 		await flushAsync();
 
-		expect(metronomeService.isPlaying()).toBe(false);
 		expect(beatStates(container)).toEqual([
 			'is-current',
 			'is-upcoming',
@@ -325,9 +312,9 @@ it('WHEN playback restarts after Stop the same 4n repeat is reused and the flash
 });
 
 it('WHEN a signature edit is applied while stopped THEN the display shows the new beat count and pressing Start keeps it', async () => {
-	loadMetronomeSamples();
-
 	const { container, dispose } = await renderApplication();
+
+	loadMetronomeSamples();
 
 	try {
 		expect(document.body.textContent).toContain('Beat 1 of 4');
@@ -375,9 +362,9 @@ it('WHEN a signature edit is applied while stopped THEN the display shows the ne
 });
 
 it('WHEN beat unit is edited while stopped THEN Start keeps four beat spaces and applies the two-quarter loop window', async () => {
-	loadMetronomeSamples();
-
 	const { container, dispose } = await renderApplication();
+
+	loadMetronomeSamples();
 
 	try {
 		expect(document.body.textContent).toContain('Beat 1 of 4');
@@ -391,10 +378,11 @@ it('WHEN beat unit is edited while stopped THEN Start keeps four beat spaces and
 		setSelectValue(findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit'), '8');
 		await flushAsync();
 
+		expect(findLabelledControl<HTMLSelectElement>(dialog, 'Beat unit').value).toBe('8');
+
 		findButtonByAccessibleName(dialog, 'Close').click();
 		await flushAsync();
 
-		expect(signatureService.div()).toBe(8);
 		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(4);
 
 		await startMetronome();
@@ -417,9 +405,9 @@ it('WHEN beat unit is edited while stopped THEN Start keeps four beat spaces and
 });
 
 it('WHEN a signature edit is queued while playing THEN Flash keeps the old beat count until loopStart fires', async () => {
-	loadMetronomeSamples();
-
 	const { container, dispose } = await renderApplication();
+
+	loadMetronomeSamples();
 
 	try {
 		await startMetronome();
@@ -483,7 +471,7 @@ it('WHEN Settings is opened while stopped THEN editing beats per measure and tem
 	const { container, dispose } = await renderApplication();
 
 	try {
-		expect(metronomeService.isPlaying()).toBe(false);
+		expect(document.body.textContent).toContain('Stopped');
 		expect(container.querySelector('dialog[aria-labelledby]')).toBeNull();
 
 		findSettingsTrigger(container).click();
@@ -508,16 +496,14 @@ it('WHEN Settings is opened while stopped THEN editing beats per measure and tem
 		setInputValue(beatsPerMeasureInput, '3');
 		await flushAsync();
 
-		expect(signatureService.num()).toBe(3);
 		expect(container.querySelectorAll('[data-flash-beat-spaces] li')).toHaveLength(3);
 		expect(beatStates(container)).toEqual(['is-current', 'is-upcoming', 'is-upcoming']);
 
 		setInputValue(tempoInput, '140');
 		await flushAsync();
 
-		expect(tempoService.bpm()).toBe(140);
 		expect(transportBpmMock.value).toBe(140);
-		expect(metronomeService.isPlaying()).toBe(false);
+		expect(document.body.textContent).toContain('Stopped');
 
 		findButtonByAccessibleName(dialog, 'Close').click();
 		await flushAsync();
@@ -526,11 +512,5 @@ it('WHEN Settings is opened while stopped THEN editing beats per measure and tem
 		expect(container.querySelectorAll('main[aria-label="Visualization"]')).toHaveLength(1);
 	} finally {
 		dispose();
-		tempoService.setBpm(DEFAULT_BPM);
-		songService.updatePartSignature(DEFAULT_PART_ID, {
-			num: DEFAULT_SIG_NUM,
-			div: DEFAULT_SIG_DIV,
-		});
-		signatureService.setSignature({ num: DEFAULT_SIG_NUM, div: DEFAULT_SIG_DIV });
 	}
 });

@@ -2,13 +2,11 @@ import { expect, it } from 'vitest';
 
 import { getLoopWindow } from '../../time/getLoopWindow';
 import type { FooSong } from '../../types';
-import { createSignatureService, signatureService as seededSignatureService } from '../Signature';
-import { createSongService, songService as seededSongService } from '../Song';
+import { createSignatureService } from '../Signature';
+import { DEFAULT_SONG, createSongService } from '../Song';
 import { MISSING_PART_ID, createSongPartsService } from '../SongParts';
 
 import { createTimelineService } from './createTimelineService';
-
-import { timelineService as seededTimelineService } from './index';
 
 const loop: FooSong['loop'] = {
 	on: true,
@@ -124,14 +122,23 @@ it('WHEN getLoopWindow is called for one 4/8 bar it returns the arrangement wind
 });
 
 it('WHEN getLoopWindow is called for the seeded default song it returns the 4/4 loop window', () => {
-	const seededTimeline = seededTimelineService.createTimelineTrack();
+	const songPartsService = createSongPartsService();
+	const songService = createSongService({ songPartsService });
+
+	songService.setData(DEFAULT_SONG);
+
+	const signatureService = createSignatureService({ songService });
+	const seededTimeline = createTimelineService({
+		songService,
+		signatureService,
+	}).createTimelineTrack();
 	const rebuiltTimeline = makeTimelineService({
-		parts: seededSongService.createArrangementTrack().arrangementEvents.map(event => event.part),
-		arrangement: seededSongService.arrangement(),
-		loop: seededSongService.loop(),
+		parts: songService.createArrangementTrack().arrangementEvents.map(event => event.part),
+		arrangement: songService.arrangement(),
+		loop: songService.loop(),
 	}).createTimelineTrack();
 
-	expect(seededSignatureService.createSignatureTrack().signatureEvents).toHaveLength(1);
+	expect(signatureService.createSignatureTrack().signatureEvents).toHaveLength(1);
 	expect(getLoopWindow(seededTimeline)).toEqual({
 		startBeat: 100,
 		endBeat: 104,

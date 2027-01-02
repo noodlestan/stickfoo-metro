@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 
 import type { FooSong, SongPart } from '../../types';
-import { createSongPartsService, songPartsService as seededSongPartsService } from '../SongParts';
+import { createSongPartsService } from '../SongParts';
 
 import { createSongService } from './createSongService';
 
-import { DEFAULT_SONG, songService as seededSongService } from './index';
+import { DEFAULT_SONG } from './index';
 
 const partA: SongPart = {
 	id: 'a',
@@ -87,18 +87,22 @@ it('WHEN updatePartSignature is called it rebuilds the arrangement memo with the
 	expect(arrangementEvents[1]?.measure).toBe(1);
 });
 
-it('GIVEN the seeded default song singleton it exposes the default part, arrangement, and loop', () => {
-	expect(seededSongService.arrangement()).toEqual([{ part: 'metro', repeat: 1 }]);
-	expect(seededSongService.loop()).toEqual({
+it('GIVEN a song service seeded with the default song it exposes the default part, arrangement, and loop', () => {
+	const { songPartsService, songService } = makeSongService();
+
+	songService.setData(DEFAULT_SONG);
+
+	expect(songService.arrangement()).toEqual([{ part: 'metro', repeat: 1 }]);
+	expect(songService.loop()).toEqual({
 		on: true,
 		start: { measure: 0, beat: 0, frame: 0 },
 		end: { measure: 1, beat: 0, frame: 0 },
 	});
-	expect(seededSongPartsService.parts()).toEqual([
+	expect(songPartsService.parts()).toEqual([
 		{ id: 'metro', name: 'metro', signature: { num: 4, div: 4 } },
 	]);
 
-	const { arrangementEvents } = seededSongService.createArrangementTrack();
+	const { arrangementEvents } = songService.createArrangementTrack();
 
 	expect(arrangementEvents).toHaveLength(1);
 	expect(arrangementEvents[0]?.part).toEqual({

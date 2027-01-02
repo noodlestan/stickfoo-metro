@@ -3,41 +3,61 @@ import { ContextRootProvider, createContextRoot } from '@no-comply/solid-context
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { AudioServicesProvider, useAudioServices } from '../../providers/AudioServices';
+import type { AudioServices } from '../../providers/AudioServices';
 import { findLabelledControl } from '../../test/helpers/browser/findLabelledControl';
+import { flushAsync } from '../../test/helpers/browser/flushAsync';
 import { setInputValue, setSelectValue } from '../../test/helpers/browser/setInputValue';
-import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM, signatureService } from '../audio/services/Signature';
-import { songService } from '../audio/services/Song';
-import { DEFAULT_PART_ID, songPartsService } from '../audio/services/SongParts';
-import { DEFAULT_BPM, MAX_BPM, MIN_BPM, tempoService } from '../audio/services/Tempo';
-import { transportService } from '../audio/services/Transport';
+import { DEFAULT_SIG_DIV, DEFAULT_SIG_NUM } from '../audio/services/Signature';
+import { DEFAULT_PART_ID } from '../audio/services/SongParts';
+import { MAX_BPM, MIN_BPM } from '../audio/services/Tempo';
 import type { FooSignature } from '../audio/types';
 
 import { SettingsForm } from './SettingsForm';
 
 vi.mock('tone', async () => {
-	const { drawMock, transportMock: mockedTransport } =
-		await import('../../test/helpers/transport/transportMock');
+	const [toneMocks, transportMocks, samplerMocks] = await Promise.all([
+		import('../../test/helpers/tone/contextMock'),
+		import('../../test/helpers/transport/transportMock'),
+		import('../../test/helpers/sampler/ToneSamplerDouble'),
+	]);
 
-	return { getDraw: () => drawMock, getTransport: () => mockedTransport };
+	return {
+		context: toneMocks.contextMock,
+		Sampler: samplerMocks.ToneSamplerDouble,
+		getDraw: () => transportMocks.drawMock,
+		getTransport: () => transportMocks.transportMock,
+	};
 });
 
 let dispose: (() => void) | undefined;
+let services: AudioServices | undefined;
+
+function CaptureServices(): null {
+	services = useAudioServices();
+
+	return null;
+}
+
+function audioServices(): AudioServices {
+	if (services === undefined) {
+		throw new Error('Expected SettingsForm tests to render inside AudioServicesProvider.');
+	}
+
+	return services;
+}
 
 afterEach(() => {
 	dispose?.();
 	dispose = undefined;
 	document.body.innerHTML = '';
-	transportService.stop();
-	tempoService.setBpm(DEFAULT_BPM);
-	songService.updatePartSignature(DEFAULT_PART_ID, {
-		num: DEFAULT_SIG_NUM,
-		div: DEFAULT_SIG_DIV,
-	});
-	signatureService.setSignature({ num: DEFAULT_SIG_NUM, div: DEFAULT_SIG_DIV });
+	services = undefined;
 });
 
 function configuredSignature(): FooSignature | undefined {
-	return songPartsService.parts().find(part => part.id === DEFAULT_PART_ID)?.signature;
+	return audioServices()
+		.songPartsService.parts()
+		.find(part => part.id === DEFAULT_PART_ID)?.signature;
 }
 
 function renderForm(): void {
@@ -45,30 +65,42 @@ function renderForm(): void {
 	dispose = render(
 		() => (
 			<ContextRootProvider root={root}>
-				<SettingsForm />
+				<AudioServicesProvider>
+					<CaptureServices />
+					<SettingsForm />
+				</AudioServicesProvider>
 			</ContextRootProvider>
 		),
 		document.body,
 	);
 }
 
-it('renders the current tempo', () => {
-	tempoService.setBpm(140);
+it('renders the current tempo', async () => {
 	renderForm();
+	const { tempoService } = audioServices();
+
+	tempoService.setBpm(140);
+	await flushAsync();
+
 	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+
 	expect(input.value).toBe('140');
 });
 
 it('applies a valid tempo', () => {
 	renderForm();
+	const { tempoService } = audioServices();
 	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+
 	setInputValue(input, '140');
 	expect(tempoService.bpm()).toBe(140);
 });
 
 it('clamps tempos below and above the MVP range', () => {
 	renderForm();
+	const { tempoService } = audioServices();
 	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+
 	setInputValue(input, '10');
 	expect(tempoService.bpm()).toBe(MIN_BPM);
 	setInputValue(input, '999');
@@ -76,16 +108,22 @@ it('clamps tempos below and above the MVP range', () => {
 });
 
 it('ignores an empty value', () => {
-	tempoService.setBpm(120);
 	renderForm();
+	const { tempoService } = audioServices();
+
+	tempoService.setBpm(120);
+
 	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
+
 	setInputValue(input, '');
 	expect(tempoService.bpm()).toBe(120);
 });
 
 it('applies a valid numerator to the configured signature and updates the sounding signature immediately while stopped', () => {
 	renderForm();
+	const { signatureService } = audioServices();
 	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
+
 	setInputValue(input, '3');
 	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
 	expect(signatureService.num()).toBe(3);
@@ -95,6 +133,7 @@ it('applies a valid numerator to the configured signature and updates the soundi
 it('ignores unsupported numerators leaving the configured signature unchanged', () => {
 	renderForm();
 	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
+
 	for (const value of ['13', '0', '2.5']) {
 		setInputValue(input, value);
 		expect(configuredSignature()?.num).toBe(DEFAULT_SIG_NUM);
@@ -103,7 +142,9 @@ it('ignores unsupported numerators leaving the configured signature unchanged', 
 
 it('applies a supported beat unit to the configured signature and updates the sounding signature immediately while stopped', () => {
 	renderForm();
+	const { signatureService } = audioServices();
 	const select = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
+
 	setSelectValue(select, '8');
 	expect(configuredSignature()).toEqual({ num: DEFAULT_SIG_NUM, div: 8 });
 	expect(signatureService.div()).toBe(8);
@@ -111,20 +152,25 @@ it('applies a supported beat unit to the configured signature and updates the so
 });
 
 it('applies a valid numerator only to the configured signature while playing', () => {
-	transportService.start();
 	renderForm();
+	const { signatureService, transportService } = audioServices();
+
+	transportService.start();
+
 	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
+
 	setInputValue(input, '3');
 	expect(configuredSignature()).toEqual({ num: 3, div: DEFAULT_SIG_DIV });
 	expect(signatureService.num()).toBe(DEFAULT_SIG_NUM);
 });
 
 it('WHEN rendered while stopped it reflects the current tempo and the configured and sounding signature', () => {
+	renderForm();
+	const { signatureService, songService, tempoService } = audioServices();
+
 	tempoService.setBpm(140);
 	songService.updatePartSignature(DEFAULT_PART_ID, { num: 6, div: 8 });
 	signatureService.setSignature({ num: 6, div: 8 });
-
-	renderForm();
 
 	const tempoInput = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
 	const numInput = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
@@ -139,9 +185,10 @@ it('WHEN rendered while stopped it reflects the current tempo and the configured
 });
 
 it('WHEN a non-finite tempo value is entered it leaves the tempo unchanged', () => {
-	tempoService.setBpm(120);
-
 	renderForm();
+	const { tempoService } = audioServices();
+
+	tempoService.setBpm(120);
 
 	const input = findLabelledControl<HTMLInputElement>(document, 'Tempo (BPM)');
 
@@ -151,10 +198,11 @@ it('WHEN a non-finite tempo value is entered it leaves the tempo unchanged', () 
 });
 
 it('WHEN an unsupported numerator is entered from a non-default signature it leaves the configured and sounding signature unchanged', () => {
+	renderForm();
+	const { signatureService, songService } = audioServices();
+
 	songService.updatePartSignature(DEFAULT_PART_ID, { num: 6, div: DEFAULT_SIG_DIV });
 	signatureService.setSignature({ num: 6, div: DEFAULT_SIG_DIV });
-
-	renderForm();
 
 	const input = findLabelledControl<HTMLInputElement>(document, 'Beats per measure');
 
@@ -168,9 +216,10 @@ it('WHEN an unsupported numerator is entered from a non-default signature it lea
 });
 
 it('WHEN a supported beat unit is selected while playing it updates only the configured signature', () => {
-	transportService.start();
-
 	renderForm();
+	const { signatureService, transportService } = audioServices();
+
+	transportService.start();
 
 	const select = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 
@@ -182,10 +231,11 @@ it('WHEN a supported beat unit is selected while playing it updates only the con
 });
 
 it('WHEN an unsupported beat unit is selected it leaves the configured and sounding signature unchanged', () => {
+	renderForm();
+	const { signatureService, songService } = audioServices();
+
 	songService.updatePartSignature(DEFAULT_PART_ID, { num: DEFAULT_SIG_NUM, div: 8 });
 	signatureService.setSignature({ num: DEFAULT_SIG_NUM, div: 8 });
-
-	renderForm();
 
 	const select = findLabelledControl<HTMLSelectElement>(document, 'Beat unit');
 
